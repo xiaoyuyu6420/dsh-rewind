@@ -88,10 +88,23 @@ H 组(host)7 条全 PASS:`webServer.register({kind:"prefix"})`、`connection.req
 `semver.satisfies(runtimeVersion, range, { includePrerelease: true })`
 (`dsh-app-boot/lib/index.js:1100`),因此 **0.2.2-rc.5 本就在范围内**,不需要为该版本放宽。
 
-## 7. 残留人工项
+## 7. 安装到运行中的桌面实例(2026-12-06 实测)
 
-1. 桌面端重启到 0.2.2-rc.5 后,做一次 GUI 冒烟:每条提问下是否出现操作行、点一次「↶ 回退到此」。
-   自动化门禁覆盖了宿主 API、client bundle 组合与解析、真实轮次与还原,但不点击真实 UI。
-2. 当前 `desktop` profile 里**没有**本插件(`~/.dsh/profiles/desktop/package.json` 的依赖里只有
-   dsh-backup / 皮肤类插件),升级后需要重新安装一次:
-   设置 → 插件 → 添加插件 → `https://github.com/xiaoyuyu6420/dsh-rewind`。
+桌面端重启后已是 **0.2.2-rc.5**。把插件装进**正在运行**的实例:
+
+```bash
+dsh plugin --profile desktop add github:xiaoyuyu6420/dsh-rewind
+dsh plugin --profile desktop list   # @xiaoyuyu6420/dsh-rewind 0.2.1
+```
+
+结果:
+
+- profile `dependencies` 与 `dsh.profile.bundles` 都登记成功(`@xiaoyuyu6420/dsh-rewind@0.2.1`);
+- 应用侧**不需要重启**:宿主半区被插件管理器**热挂载**——安装后约 1 分钟,
+  `~/.dsh/storages/dsh-rewind/session-<当前会话>/baseline.json` + 31 个 blob 自动出现,
+  记录了工作区每个文件的 sha/大小(mtime 03:26,安装于 03:25);
+- 客户端半区随页面刷新加载(宿主按 profile 的 `dsh.client` 声明重新生成 boot 清单)。
+
+残留人工项:在 GUI 里点一次「↶ 回退到此」做端到端确认(自动化门禁覆盖宿主 API、
+bundle 组合与解析、真实轮次与还原,但不点击真实 UI)。建议在**一次性测试会话**里试,
+因为回退是分叉语义(原会话进归档)。
