@@ -69,7 +69,7 @@ const CONTRACTS = [
       { label: "async read(offset, length, ...)", re: /async\s+read\s*\(\s*offset\s*=\s*0\s*,\s*length/ },
       { label: "read() 返回事件切片 events: source.events.slice(...)", re: /events\s*:\s*source\.events\.slice\s*\(/ },
       { label: "read() 返回 eventState", re: /eventState\s*:\s*("detached"|source\.eventState)/ },
-      { label: "服务名 sessionPersistence", re: /super\s*\(\s*ctx\s*,\s*["']sessionPersistence["']\s*\)/ },
+      { label: "服务名 sessionPersistence", re: /super\s*\(\s*ctx\s*,\s*[`"']sessionPersistence[`"']\s*\)/ },
     ],
   },
   {
@@ -85,7 +85,7 @@ const CONTRACTS = [
     why: "插件以 prefix 挂 /dsh-rewind/api；只支持 exact 的话路由不会命中。",
     files: ["dsh-host-webserver/lib/index.js"],
     needs: [
-      { label: 'route.kind === "exact" ? exact : prefixes', re: /route\.kind\s*===\s*["']exact["']\s*\?\s*this\.exact\s*:\s*this\.prefixes/ },
+      { label: 'route.kind === "exact" ? exact : prefixes', re: /route\.kind\s*===\s*[`"']exact[`"']\s*\?\s*this\.exact\s*:\s*this\.prefixes/ },
       { label: "register(route) 入口", re: /register\s*\(\s*route\s*\)\s*\{/ },
       { label: "前缀匹配按 path 边界（prefix/）", re: /startsWith\s*\(\s*`\$\{prefix\}/ },
     ],
@@ -136,7 +136,7 @@ const CONTRACTS = [
     why: "插件的「每问操作行」靠 props.node 拿到该节点 seq；不传 node 就永远找不到对应提问（P0-1）。",
     files: ["dsh-client-ui-chat/lib/client.js"],
     needs: [
-      { label: 'renderSlot("conversation.chat.node", routedOwner, {...})', re: /renderSlot\s*\(\s*["']conversation\.chat\.node["']\s*,\s*routedOwner/ },
+      { label: 'renderSlot("conversation.chat.node", routedOwner, {...})', re: /renderSlot\s*\(\s*[`"']conversation\.chat\.node[`"']\s*,\s*routedOwner/ },
       { label: "routedOwner 携带 node: routedNode", re: /node\s*:\s*routedNode/ },
     ],
   },
@@ -146,7 +146,7 @@ const CONTRACTS = [
     why: "插件按 kind===\"user\" + data.seq 定位用户提问节点；kind/seq 变了操作行就挂错位置或消失。",
     files: ["dsh-client-ui-chat/lib/client.js"],
     needs: [
-      { label: 'kind: "user" 与 seq: event.seq 同处 user 定义', re: /kind\s*:\s*["']user["']\s*,\s*seq\s*:\s*event\.seq/ },
+      { label: 'kind: "user" 与 seq: event.seq 同处 user 定义', re: /kind\s*:\s*[`"']user[`"'][\s\S]{0,160}?seq\s*:\s*event\.seq/ },
       { label: "chatNode(context, kind, anchorSeq, data, options)", re: /function\s+chatNode\s*\(\s*context\s*,\s*kind\s*,\s*anchorSeq\s*,\s*data/ },
     ],
   },
@@ -156,7 +156,7 @@ const CONTRACTS = [
     why: "插件的 match 只取 append-origin 事件，避免回退后重复渲染 replacement 副本。",
     files: ["dsh-client-ui-chat/lib/client.js"],
     needs: [
-      { label: 'isAppendSurfaceEvent 体内 surfaceOp === "append"', re: /function\s+isAppendSurfaceEvent\s*\(\s*event\s*\)\s*\{[\s\S]{0,240}?surfaceOp\s*===\s*["']append["']/ },
+      { label: 'isAppendSurfaceEvent 体内 surfaceOp === "append"', re: /function\s+isAppendSurfaceEvent\s*\(\s*event\s*\)\s*\{[\s\S]{0,240}?surfaceOp\s*===\s*[`"']append[`"']/ },
     ],
   },
   {
@@ -165,8 +165,8 @@ const CONTRACTS = [
     why: "插件的快捷短语 / 提示词面板挂在这里；slot 消失整块 UI 不出现。",
     files: ["dsh-client-ui-conversation/lib/client.js"],
     needs: [
-      { label: 'renderSlot("conversation.input.left", ...)', re: /renderSlot\s*\(\s*["']conversation\.input\.left["']/ },
-      { label: '"conversation.input.left": {...} 声明', re: /["']conversation\.input\.left["']\s*:\s*\{/ },
+      { label: 'renderSlot("conversation.input.left", ...)', re: /renderSlot\s*\(\s*[`"']conversation\.input\.left[`"']/ },
+      { label: '"conversation.input.left": {...} 声明', re: /[`"']conversation\.input\.left[`"']\s*:\s*\{/ },
     ],
   },
   {
@@ -184,7 +184,7 @@ const CONTRACTS = [
     title: 'dsh-client-ui-conversation: 服务名为 "uiConversation"',
     why: "插件 inject 列表与 ctx.uiConversation 调用依赖该服务名；改名则 apply 阶段缺服务。",
     files: ["dsh-client-ui-conversation/lib/client.js"],
-    needs: [{ label: 'super(ctx, "uiConversation")', re: /super\s*\(\s*ctx\s*,\s*["']uiConversation["']\s*\)/ }],
+    needs: [{ label: 'super(ctx, "uiConversation")', re: /super\s*\(\s*ctx\s*,\s*[`"']uiConversation[`"']\s*\)/ }],
   },
   {
     id: "C7",
@@ -202,8 +202,8 @@ const CONTRACTS = [
     why: "插件渲染函数从 props 拿 useChat/useSession；hooks 未提供则快照读取退化（仅降级不崩）。",
     files: ["dsh-client-ui-session/lib/client.js", "dsh-client-ui-chat/lib/client.js"],
     needs: [
-      { label: 'hooks: ["session"]', re: /hooks\s*:\s*\[\s*["']session["']\s*\]/ },
-      { label: 'hooks: ["chat"]', re: /hooks\s*:\s*\[\s*["']chat["']\s*\]/ },
+      { label: 'hooks: ["session"]', re: /hooks\s*:\s*\[\s*[`"']session[`"']\s*\]/ },
+      { label: 'hooks: ["chat"]', re: /hooks\s*:\s*\[\s*[`"']chat[`"']\s*\]/ },
     ],
   },
   {
@@ -212,7 +212,7 @@ const CONTRACTS = [
     why: "插件在独立渲染上下文里用这两个变量对齐宿主外观；变量改名则样式错位（不影响功能）。",
     files: ["dsh-client-ui-theme/lib/client.js"],
     needs: [
-      { label: 'token 注册 name: "--dsw-alias-bg-layer-1"', re: /name\s*:\s*["']--dsw-alias-bg-layer-1["']/ },
+      { label: 'token 注册 name: "--dsw-alias-bg-layer-1"', re: /name\s*:\s*[`"']--dsw-alias-bg-layer-1[`"']/ },
       { label: "--dsw-alias-interactive-bg-hover（CSS/hover 语义）", re: /--dsw-alias-interactive-bg-hover/ },
     ],
   },
@@ -222,8 +222,8 @@ const CONTRACTS = [
     why: "插件 client 半区的 dsh.client.inject 声明靠它注入，immediately 决定 eager 预取；解析器消失则 bundle 不进 ModuleLoader。",
     files: ["dsh-client-modules/lib/client.js", "dsh-client-modules/lib/index.js"],
     needs: [
-      { label: '"dsh.client.inject" 解析', re: /["']dsh\.client\.inject["']/ },
-      { label: '"dsh.client.external" 解析', re: /["']dsh\.client\.external["']/ },
+      { label: '"dsh.client.inject" 解析', re: /[`"']dsh\.client\.inject[`"']/ },
+      { label: '"dsh.client.external" 解析', re: /[`"']dsh\.client\.external[`"']/ },
       { label: "dsh.client.immediately 解析/校验", re: /dsh\.client\.immediately/ },
       { label: "immediately 必须 boolean", re: /dsh\.client\.immediately must be a boolean/ },
     ],

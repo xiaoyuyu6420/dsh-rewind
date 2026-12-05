@@ -7,9 +7,9 @@
 另带常用提示词面板、输入历史 ↑↓、一键「继续」、收藏跳转、复制本轮问答，
 以及一个随状态变化的心情小表情与休息提醒。
 
-适配 **DSH 0.2.1-rc.5**,并已在 rc.2 上完成过同一轮真机验收(boot 冒烟 14/14、Host 单测 19/19、Client 静态守护通过)。上一版只是"按新契约编写",本版把真实契约跑通并修掉了会导致动作行不渲染、回退不打开新会话、还原退化成初始状态等问题的缺陷,详见 [docs/](docs/)。
+适配 **DSH 0.2.1-rc.5 与 0.2.2-rc.5**,并已在 rc.2 上完成过同一轮真机验收(boot 冒烟 14/14、Host 单测 19/19、Client 静态守护通过)。上一版只是"按新契约编写",本版把真实契约跑通并修掉了会导致动作行不渲染、回退不打开新会话、还原退化成初始状态等问题的缺陷,详见 [docs/](docs/)。
 
-宿主 0.2.1-rc.2 → rc.5 的逐条契约复核见 [docs/compat-rc5.md](docs/compat-rc5.md):rc.5 上 boot 冒烟仍 14/14,依赖的宿主/客户端契约点全部未变,**无需改代码**。唯一需要留意的是 rc.5 把同步会话事件读取(`snapshotEvents`/`ownEvents`/`eventAt`)整族标为 deprecated(官方自身也仍在用,且暂无同步替代品);将来若被移除,restore 会退回 baseline(功能降级、不崩溃)。
+宿主升级的逐条契约复核:[0.2.1-rc.2 → rc.5](docs/compat-rc5.md)、[0.2.1-rc.5 → 0.2.2-rc.5](docs/compat-022.md)。后者把 0.2.2 的待安装包解出 asar 与 CLI,五道门禁全部跑在新宿主上:0.2.2 只改了客户端 bundle 的最小化风格(双引号→模板字符串),依赖的契约点语义未变,**无需改运行时代码**。rc.5 曾把同步会话事件读取(`snapshotEvents`/`ownEvents`/`eventAt`)整族标为 deprecated(官方自身也仍在用,暂无同步替代品);将来若被移除,restore 会退回 baseline(功能降级、不崩溃)。
 
 ## 功能
 
@@ -79,7 +79,7 @@ PROFILE=web ./install.sh      # 换 profile(默认 desktop)
 
 ## 验证
 
-在 DSH 0.2.1-rc.2（macOS arm64）上：
+在 DSH **0.2.1-rc.5** 与 **0.2.2-rc.5**（macOS arm64）上均全绿：
 
 | 门禁 | 命令 | 结果 |
 |---|---|---|
@@ -87,7 +87,7 @@ PROFILE=web ./install.sh      # 换 profile(默认 desktop)
 | 真机 boot 冒烟 | `node scripts/e2e-host.mjs` | 14/14（隔离 DSH_HOME、tarball 安装、boot 200、client bundle、API/401/405/404） |
 | 真机轮次闭环 | `node scripts/e2e-turn.mjs` | 22/22（隔离 home + 本地假模型端点 → **真实两轮对话** → 检查点落盘 → HTTP restore 精确还原文件；见 [docs/e2e-turn.md](docs/e2e-turn.md)） |
 | Client 静态守护 | `node scripts/check-client-static.mjs --strict` | PASS（`ctx.<service>` 访问与 `inject` 一致、bundle 可在沙箱加载并 apply） |
-| 宿主契约守卫 | `node scripts/check-runtime-contract.mjs` | 17/17 PASS（依赖的宿主/客户端契约点，**升级 DSH 后先跑这个**；见 [docs/runtime-contract.md](docs/runtime-contract.md)） |
+| 宿主契约守卫 | `node scripts/check-runtime-contract.mjs` | 17/17 PASS（两版宿主都 17/17；`DSH_ASAR` 可指向任意版本 asar）（依赖的宿主/客户端契约点，**升级 DSH 后先跑这个**；见 [docs/runtime-contract.md](docs/runtime-contract.md)） |
 
 测试都用临时 `DSH_HOME`，不会碰真实 `~/.dsh`；环境缺 `dsh`/`pnpm`/网络时 e2e 会明确 SKIP。
 

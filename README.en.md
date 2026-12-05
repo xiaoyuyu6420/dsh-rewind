@@ -9,7 +9,7 @@ question. Also ships a saved-prompt panel, input history with ↑↓, a one-clic
 "continue", starred-message jump, "copy this turn as Markdown", and a small mood
 emoji that reacts to session state plus a rest reminder.
 
-Targets **DSH 0.2.1-rc.5** (the same code passed full real-host verification on rc.2:
+Targets **DSH 0.2.1-rc.5 and 0.2.2-rc.5** (the same code passed full real-host verification on rc.2:
 boot smoke 14/14, host unit tests 19/19, client static guard). The previous cut was only
 "written against the new contracts"; this version actually runs them and fixes defects that
 made the action row never render, the rewind never open the new session, and the
@@ -93,7 +93,7 @@ Release channels and their current status: [docs/RELEASE.md](docs/RELEASE.md).
 
 ## Verification
 
-On DSH 0.2.1-rc.2 (macOS arm64):
+All green on both DSH **0.2.1-rc.5** and **0.2.2-rc.5** (macOS arm64):
 
 | Gate | Command | Result |
 |---|---|---|
