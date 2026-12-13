@@ -108,3 +108,36 @@ dsh plugin --profile desktop list   # @xiaoyuyu6420/dsh-rewind 0.2.1
 残留人工项:在 GUI 里点一次「↶ 回退到此」做端到端确认(自动化门禁覆盖宿主 API、
 bundle 组合与解析、真实轮次与还原,但不点击真实 UI)。建议在**一次性测试会话**里试,
 因为回退是分叉语义(原会话进归档)。
+
+## 8. 追问:操作行不显示(0.2.2 真机 UI)——改用官方 turnTail 槽
+
+现象(用户实测):输入栏里的工具按钮(📝 提示词 / ▶ 继续 / 🕘 历史 / ★ 收藏)正常出现,
+但**每条提问下方的操作行完全不渲染**。
+
+排查:
+
+1. 宿主侧一切正常:会话照常建检查点(`~/.dsh/storages/dsh-rewind/session-*/baseline.json`)
+   ——说明 host 半区已热挂载;
+2. 客户端半区的 5 个 `conversation.input.left` 条目能渲染,说明 `apply()` 跑完了;
+3. 旧实现的做法是**注册一个自定义 chat node**(`kind: "dsh-rewind-actions"`,
+   由 `uiConversation.events.register` 定义 + `conversation.chat.node` keyed 槽渲染)。
+   在 0.2.2 上该定义没有产出可渲染节点(宿主未报错,静默无行)。
+4. 0.2.2 提供官方扩展点:
+   - `conversation.chat.turnTail`(**list/session**,owner props `{ turn, seq, openFile }`)——
+     渲染在每轮回答的官方操作区里,与官方「复制/反馈」按钮同一行;官方
+     `deliverables` / `plan` / `schedule` / `action-cards` 都挂这里;
+   - `conversation.chat.assistant-actions`(list/session,owner props `{ messageId }`)——
+     单条 assistant 消息的动作。
+
+修复(插件 0.2.2):
+
+- 移除自定义 chat node 定义与 `conversation.chat.node` 槽注册;
+- 改为注册 `conversation.chat.turnTail` 条目(id `dsh-rewind-actions`,order 100),
+  组件从 owner props 的 `turn`/`seq` 反查该轮提问节点,再走原有的回退/重发/复制/收藏逻辑;
+- `inject` 去掉已不再使用的 `uiConversation`;
+- `engines.dsh` 收紧为 `>=0.2.2-rc.1 <0.3.0`(依赖 0.2.2 的 turnTail 槽);
+- 契约守卫新增 **C11**:turnTail 槽的 key/kind/scope、owner props(`turn`/`seq`/`openFile`)、
+  以及 chat 侧 `renderSlot("conversation.chat.turnTail", {turn, seq, openFile})` 的派发形状。
+
+已知行为差异:操作行属于「轮次尾部」,在**本轮结束后**出现(进行中的轮次没有),
+位置在回答下方而不是提问正下方——这是 DSH 官方的动作行位置。

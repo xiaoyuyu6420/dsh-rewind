@@ -6,7 +6,10 @@
 // SlotErrorBoundary, every pure computation through safeCompute, every async
 // flow through runGuarded, and every DOM touch through safeDom.
 //
-// Adapted for DSH 0.2.x: `conversationEvents` -> `uiConversation.events`,
+// DSH 0.2.2 起,每条提问下方的操作行挂在官方槽 `conversation.chat.turnTail`
+// (list/session,owner props `{ turn, seq, openFile }`)里:一轮结束后渲染,
+// 和官方"复制/反馈"动作同一行。旧版用自定义 chat node(kind dsh-rewind-actions)
+// 的写法在 0.2.2 上不再可靠,已移除。
 // open via `uiWorkspace.openSession`, archive via `workspaces.archiveSession({ sessionId })`,
 // prompt via `session.prompt([{ type: "text", text }], "queue")`,
 // create accepts `{ workspaceId }` or `{ cwd }`.
@@ -344,50 +347,40 @@ window.__ModuleLoader__.load({
       return ends;
     }
     /**
-     * Resolve the durable user node for one question seq. The per-question action
-     * row is itself a chat node (kind "dsh-rewind-actions"), so `props.node` in its
-     * renderer is NOT the user node; the user node is looked up from the seq that
-     * buildViewNode copied out of the user/message event.
+     * Resolve the user node and cut boundaries for one finished turn.
+     * `conversation.chat.turnTail` hands us `{ turn, seq }`; the question node is
+     * located by the turn it belongs to (fallback: last user node at/before seq).
      */
-    function findUserNode(chatSnap, seq) {
-      if (typeof seq !== "number") return undefined;
-      for (const n of safeCompute([], () => [...chatSnap.nodes.values()])) {
-        if (n === undefined || n === null || n.kind !== "user") continue;
-        if (n.data?.seq === seq || n.anchorSeq === seq) return n;
+    function analyzeTurn(chatSnap, turnNumber, closingSeq) {
+      if (!Number.isInteger(turnNumber)) return null;
+      const nodes = safeCompute([], () => [...chatSnap.nodes.values()]);
+      let userNode;
+      for (const n of nodes) {
+        if (n === null || n === undefined || n.kind !== "user") continue;
+        const location = n.location;
+        const located = location !== null && location !== undefined && (location.kind === "turn" || location.kind === "step")
+          ? Number(location.turn?.turn)
+          : undefined;
+        if (located === turnNumber) { userNode = n; break; }
       }
-      return undefined;
-    }
-    function turnOfNode(chatSnap, node) {
-      const location = node?.location;
-      if (location !== undefined && location !== null && (location.kind === "turn" || location.kind === "step")) {
-        const turn = Number(location.turn?.turn);
-        if (Number.isInteger(turn)) return turn;
-      }
-      const order = chatSnap.timeline?.turnOrder;
-      if (!Array.isArray(order)) return undefined;
-      return order.find((turn) => {
-        const keys = safeCompute([], () => chatSnap.locations.getTurn(turn));
-        return Array.isArray(keys) && keys.includes(node?.key);
-      });
-    }
-    function analyzeQuestion(chatSnap, seq) {
-      const node = findUserNode(chatSnap, seq);
-      if (node === undefined) return null;
-      const nodeSeq = typeof node.anchorSeq === "number" ? node.anchorSeq : seq;
-      const turn = turnOfNode(chatSnap, node);
-      if (turn === undefined) return null;
-      const userText = textOfContent(node.data?.content);
-      const ends = completedTurnEnds(chatSnap);
-      const previousCompleted = [...ends.keys()].filter((c) => Number.isInteger(c) && c < turn).sort((a, b) => a - b).at(-1);
-      const boundarySeq = previousCompleted === undefined ? null : ends.get(previousCompleted) ?? null;
-      let maxUserSeq;
-      for (const n of safeCompute([], () => [...chatSnap.nodes.values()])) {
-        if (n !== null && n !== undefined && n.kind === "user" && typeof n.anchorSeq === "number") {
-          if (maxUserSeq === undefined || n.anchorSeq > maxUserSeq) maxUserSeq = n.anchorSeq;
+      if (userNode === undefined) {
+        let best;
+        for (const n of nodes) {
+          if (n === null || n === undefined || n.kind !== "user" || typeof n.anchorSeq !== "number") continue;
+          if (typeof closingSeq === "number" && n.anchorSeq > closingSeq) continue;
+          if (best === undefined || n.anchorSeq > best.anchorSeq) best = n;
         }
+        userNode = best;
       }
-      const isLastQuestion = maxUserSeq !== undefined && nodeSeq !== undefined && nodeSeq >= maxUserSeq;
-      return { turn, nodeSeq, userText, isLastQuestion, boundarySeq };
+      if (userNode === undefined) return null;
+      const nodeSeq = typeof userNode.anchorSeq === "number" ? userNode.anchorSeq : closingSeq;
+      const userText = textOfContent(userNode.data?.content);
+      const ends = completedTurnEnds(chatSnap);
+      const previousCompleted = [...ends.keys()].filter((c) => Number.isInteger(c) && c < turnNumber).sort((a, b) => a - b).at(-1);
+      const boundarySeq = previousCompleted === undefined ? null : ends.get(previousCompleted) ?? null;
+      const order = safeCompute([], () => chatSnap.timeline?.turnOrder);
+      const isLastQuestion = Array.isArray(order) && order.length > 0 && order.at(-1) === turnNumber;
+      return { turn: turnNumber, nodeSeq, userText, isLastQuestion, boundarySeq };
     }
     /** Assistant text of one turn. Blocks use `kind` in 0.2.x (ui-chat assistantText); accept `type` too. */
     function assistantTextOfTurn(chatSnap, turn) {
@@ -450,18 +443,17 @@ window.__ModuleLoader__.load({
     }
 
     // ---- per-question action row ----
-    function QuestionActions(props) {
-      const { node, sessionId, useChat, t, ctx } = props;
-      // `node` is this action row's own chat node (kind "dsh-rewind-actions"), so
-      // the question is located through the seq that buildViewNode copied out of
-      // the user/message event.
-      const questionSeq = node?.data?.seq;
+    function TurnActions(props) {
+      // Owner props from `conversation.chat.turnTail`: { turn, seq, openFile }.
+      // `turn` 是本轮 turn 信息,`seq` 是本轮结束事件 seq;提问节点由轮次反查。
+      const { turn: turnInfo, seq: closingSeq, sessionId, useChat, t, ctx } = props;
+      const turnNumber = Number(turnInfo?.turn ?? turnInfo);
       // Selectors MUST return primitives: the session standard hook is
       // useSyncExternalStoreWithSelector bound to a freshly created selector
       // identity on every render, so a fresh object would read as a changed
       // snapshot forever. The info tuple is encoded into one stable string.
       const infoKey = useSnapshot(useChat, "", (snap) => {
-        const q = analyzeQuestion(snap, questionSeq);
+        const q = analyzeTurn(snap, turnNumber, closingSeq);
         if (q === null) return "";
         return [q.turn, q.nodeSeq ?? "", q.boundarySeq ?? "", q.isLastQuestion ? 1 : 0, q.userText].join("\u0000");
       });
@@ -479,7 +471,7 @@ window.__ModuleLoader__.load({
         };
       });
       const mdText = useSnapshot(useChat, "", (snap) => {
-        const q = analyzeQuestion(snap, questionSeq);
+        const q = analyzeTurn(snap, turnNumber, closingSeq);
         if (q === null) return "";
         return `## Q\n${q.userText}\n\n## A\n${assistantTextOfTurn(snap, q.turn)}`;
       });
@@ -767,43 +759,8 @@ window.__ModuleLoader__.load({
       );
     }
 
-    // ---- event definition ----
-    const rewindDefinition = {
-      kind: "dsh-rewind-actions",
-      target: "chat",
-      match: (event) => {
-        if (!event || event.type !== "user/message") return null;
-        // Official input-message matches append-origin surface events only; replacement
-        // copies (compaction/rewrite) must not grow a second action row.
-        if (event.surfaceOp !== undefined && event.surfaceOp !== "append") return null;
-        if (event.data?.source?.kind !== "user") return null;
-        return { id: String(event.data?.id ?? event.seq), role: "start" };
-      },
-      start: (_context, match) => ({
-        seq: match?.event?.seq,
-        time: match?.event?.time,
-        content: match?.event?.data?.content ?? []
-      }),
-      update: (context) => context.state,
-      buildViewNode: (context) => {
-        if (context.state === undefined || context.state === null) return null;
-        const state = context.state.seq === undefined ? { ...context.state, seq: 0 } : context.state;
-        const location = context.start?.location ?? context.matches?.[0]?.location ?? { kind: "unresolved" };
-        return {
-          key: context.key,
-          kind: "dsh-rewind-actions",
-          id: context.id,
-          target: "chat",
-          anchorSeq: state.seq + 0.1,
-          location,
-          visibility: "visible",
-          data: state
-        };
-      }
-    };
-
     return {
-      inject: ["slots", "sessions", "workspaces", "uiWorkspace", "locale", "uiConversation"],
+      inject: ["slots", "sessions", "workspaces", "uiWorkspace", "locale"],
       apply(ctx) {
         pluginCtx = ctx;
 
@@ -821,14 +778,9 @@ window.__ModuleLoader__.load({
           return () => style.remove();
         }, "dsh-rewind: icon styles");
 
-        ctx.effect(() => ctx.uiConversation.events.register(rewindDefinition), "dsh-rewind: chat row definition");
-
-        ctx.slots.inject("conversation.chat.node", () => ctx.slots.register({
-          name: "conversation.chat.node",
-          key: "dsh-rewind-actions",
-          locale: NS,
-          inject: (sessionId) => ({ sessionId })
-        }, (p) => guardSlot("conversation.chat.node", QuestionActions({ ...p, ctx }))));
+        ctx.slots.inject("conversation.chat.turnTail", () => ctx.slots.register({
+          name: "conversation.chat.turnTail", id: "dsh-rewind-actions", order: 100, locale: NS, inject: (sessionId) => ({ sessionId })
+        }, (p) => guardSlot("conversation.chat.turnTail", TurnActions({ ...p, ctx }))));
 
         ctx.slots.inject("conversation.input.left", () => ctx.slots.register({
           name: "conversation.input.left", id: "dsh-rewind-phrases", order: 100, locale: NS, inject: (sessionId) => ({ sessionId })

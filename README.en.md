@@ -24,7 +24,7 @@ removed, restore degrades to the baseline snapshot (feature loss, no crash).
 
 ## Features
 
-### Per-question action row
+### Per-turn action row
 
 | Control | Effect |
 |---|---|
@@ -140,7 +140,8 @@ Client (browser localStorage):
   content is not stored, so they are `skipped` on restore.
 - A session workspace that is an **ancestor of `$DSH_HOME`** (for example the whole
   home directory) is not tracked, so `~/.dsh` (including credentials) never enters snapshots.
-- The custom action row is anchored at `seq + 0.1` below the question, which may drop
+- The action row is mounted into the host's official turn-tail slot (`conversation.chat.turnTail`,
+  the same row as the shipped copy/feedback buttons), so it appears once the turn **finishes**;
   that turn's `/skill` name decoration (presentation only).
 - History/stars live in browser localStorage per session; rewind/fork renumbers turns,
   so old stars may point at a different turn.

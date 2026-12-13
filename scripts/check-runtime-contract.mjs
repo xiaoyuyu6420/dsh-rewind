@@ -228,6 +228,17 @@ const CONTRACTS = [
       { label: "immediately 必须 boolean", re: /dsh\.client\.immediately must be a boolean/ },
     ],
   },
+  {
+    id: "C11",
+    title: "dsh-client-ui-chat / client-runner: 官方每轮操作槽 conversation.chat.turnTail（list/session）存在，owner props 为 {turn, seq, openFile}",
+    why: "插件「每轮问答下方的操作行」自 0.2.2 起挂在官方 turnTail 槽；槽名、kind/scope 或 owner props 变化会让操作行整块消失（0.2.2 前用自定义 chat node，已弃用）。",
+    files: ["dsh-client-ui-chat/lib/client.js", "dsh-cordis-client-runner/lib/client.js"],
+    needs: [
+      { label: "slot 契约 {key:`conversation.chat.turnTail`,kind:`list`,scope:`session`}", re: /\{key:`conversation\.chat\.turnTail`,kind:`list`,scope:`session`/ },
+      { label: "owner props: turn: TurnLocation / seq: number / openFile", re: /turn:\s*TurnLocation[\s\S]{0,240}?seq:\s*number[\s\S]{0,240}?openFile/ },
+      { label: "chat 渲染侧 renderSlot(`conversation.chat.turnTail`,{turn,seq:...})", re: /renderSlot\(`conversation\.chat\.turnTail`,\{turn,seq:/ },
+    ],
+  },
 ];
 //#endregion
 

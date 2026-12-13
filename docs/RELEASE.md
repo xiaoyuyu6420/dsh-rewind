@@ -104,6 +104,7 @@ git tag v0.2.0 && git push origin v0.2.0   # 打 tag 让流水线留痕(幂等,�
 |---|---|---|---|
 | 0.2.0 | 2026-10-30 | 首个公开版:回退 + 可选按轮还原、内联入口、6 项附赠功能 | ⛔ 未发布(建包权限被 token 限制,见§2) |
 | 0.2.1 | 2026-12-06 | 适配 DSH **0.2.2-rc.5**:契约守卫兼容新版 bundle 的模板字符串最小化风格(C1/C2/C3/C4/C6/C8/C9 七条误报修正);运行时代码零改动;五道门禁在新宿主上全绿。见 [compat-022.md](./compat-022.md) | ⛔ 同上 |
+| 0.2.2 | 2026-12-13 | 修复 0.2.2 真机上「每条提问下方操作行不渲染」:弃用自定义 chat node,改用官方槽 `conversation.chat.turnTail`;`engines.dsh` 收紧到 `>=0.2.2-rc.1`;守卫新增 C11。见 [compat-022.md](./compat-022.md) §8 | ⛔ 同上 |
 
 0.2.2-rc.5 的验证方式:**不重启宿主**,直接从更新器缓存
 (`~/Library/Caches/@deepseek-aidsh-desktop-updater/pending/deepseek-harness-0.2.2-rc.5-mac-arm64.zip`)
