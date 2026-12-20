@@ -46,11 +46,12 @@ const PKG_SCOPE = "@deepseek-ai";
 const CONTRACTS = [
   {
     id: "H1",
-    title: "dsh-session: Session 提供 snapshotEvents/ownEvents/eventAt（同步事件读取）",
-    why: "插件的 live 读取路径用它取事件做 checkpoint / restore；缺失则 restore(atSeq) 退化为 baseline。",
-    files: ["dsh-session/lib/index.js"],
+    title: "dsh-session-store / dsh-session-data: Session 提供 readEvents()（0.3.x 首选，异步），snapshotEvents/ownEvents/eventAt 仍在但已弃用",
+    why: "插件的 live 读取路径用它取事件做 checkpoint / restore：优先 readEvents()，缺失退回同步读取；全部缺失则 restore(atSeq) 退化为 baseline。",
+    files: ["dsh-session-store/lib/index.js", "dsh-session-data/lib/index.js"],
     needs: [
-      { label: "snapshotEvents(fromSeq, toSeqExclusive)", re: /snapshotEvents\s*\(\s*fromSeq/ },
+      { label: "readEvents(fromSeq, toSeqExclusive)（首选，Promise）", re: /readEvents\s*\(\s*fromSeq/ },
+      { label: "snapshotEvents(fromSeq, toSeqExclusive)（deprecated 但仍在）", re: /snapshotEvents\s*\(\s*fromSeq/ },
       { label: "ownEvents()", re: /ownEvents\s*\(\s*\)/ },
       { label: "eventAt(seq)", re: /eventAt\s*\(\s*seq\s*\)/ },
     ],
@@ -74,10 +75,16 @@ const CONTRACTS = [
   },
   {
     id: "H3",
-    title: "dsh-client-connection: requestRejection(request)（HTTP 鉴权 fail-closed 判定）",
-    why: "插件 API 路由用它对每个请求判 401/403；缺失则无法复用宿主鉴权语义。",
-    files: ["dsh-client-connection/lib/index.js"],
-    needs: [{ label: "requestRejection(request)", re: /requestRejection\s*\(\s*request\s*\)/ }],
+    title: "dsh-host-webserver + dsh-client-connection: 路由默认 auth:\"required\"，经 webserver/authorize waterfall 准入，handler 收到 (req, res, peer)",
+    why: "插件的 /dsh-rewind/api 路由依赖宿主默认鉴权（未认证在 handler 之前被 401/403 拦下），并从第三个参数拿到准入 Peer 判空；0.2.x 的 connection.requestRejection 在 0.3.0 已移除。",
+    files: ["dsh-host-webserver/lib/index.js", "dsh-client-connection/lib/index.js"],
+    needs: [
+      { label: "authPolicy(): 默认 auth ?? \"required\"", re: /auth\s*\?\?\s*[`"']required[`"']/ },
+      { label: "webserver/authorize waterfall", re: /[`"']webserver\/authorize[`"']/ },
+      { label: "required 且无 peer → deny 503", re: /policy\s*===\s*[`"']required[`"']\s*&&\s*admission\.peer\s*===\s*void 0/ },
+      { label: "handler(req, res, admission.peer)", re: /handler\s*\(\s*req\s*,\s*res\s*,\s*admission\.peer\s*\)/ },
+      { label: "connection.admit(request)", re: /admit\s*\(\s*request\s*\)/ },
+    ],
   },
   {
     id: "H4",

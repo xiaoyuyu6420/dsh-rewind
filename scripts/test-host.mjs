@@ -18,8 +18,9 @@
  *   ctx.on(event,handler)     返回 disposer；session/event 的 handler 签名 (session,event)
  *   ctx.get(name)             读服务（sessionPersistence 等）
  *   ctx.sessions.get(id)      live Session：header.cwd、snapshotEvents()（没有 .events）
- *   ctx.webServer.register()  收集 {kind,path,handler}，返回 disposer
- *   ctx.connection            Host Connection 服务：requestRejection(req) -> 401/403/undefined
+ *   ctx.webServer.register()  收集 {kind,path,auth,handler}，返回 disposer
+ *   （0.3.0 起由宿主 WebServer 负责鉴权：默认 auth "required"，准入后把 Peer 作为
+ *     handler 的第三参传入；插件不再依赖 connection 服务 / requestRejection）
  *
  * 已发现的真实缺陷（见 docs/test-report.md）用 knownBug 标记：
  *   BUG-1  restore(atSeq) 在 0.2.1 上退化为 baseline（eventsOf 读 live.events，真实 Session 无此属性）
@@ -153,16 +154,11 @@ async function makeEnv() {
       await mkdir(dir, { recursive: true });
       await writeFile(join(dir, "config.json"), JSON.stringify(config));
     },
-    /** Load index.js freshly (no ESM cache across cases) and apply() it to a mock ctx.
-     *  默认提供放行的 connection 服务；传 connection:null 表示服务缺失（测 fail-closed 503）。 */
+    /** Load index.js freshly (no ESM cache across cases) and apply() it to a mock ctx. */
     async start(opts = {}) {
       const module = await import(`${pathToFileURL(INDEX).href}?case=${Date.now()}-${Math.random()}`);
       pluginLoaded = true;
-      let connection;
-      if (!Object.hasOwn(opts, "connection")) connection = { requestRejection: () => undefined };
-      else if (opts.connection === null) connection = undefined;
-      else connection = opts.connection;
-      const mock = createMockContext({ ...opts, connection });
+      const mock = createMockContext({ ...opts });
       for (const session of opts.sessions ?? []) mock.sessions.set(session.header.id, session);
       const returned = module.apply(mock.ctx);
       mock.applyReturned = returned;
@@ -185,14 +181,13 @@ async function makeEnv() {
 // ---------------------------------------------------------------------------
 // mock cordis ctx (0.2.1-rc.2 contracts; see header comment)
 // ---------------------------------------------------------------------------
-function createMockContext({ connection, sessionPersistence } = {}) {
+function createMockContext({ sessionPersistence } = {}) {
   const handlers = new Map();
   const routes = [];
   const logs = [];
   const disposers = [];
   const sessions = new Map();
   const services = new Map();
-  if (connection !== undefined) services.set("connection", connection);
   if (sessionPersistence !== undefined) services.set("sessionPersistence", sessionPersistence);
 
   const pushLog = (level) => (...args) => logs.push({ level, message: args.map((v) => (typeof v === "string" ? v : String(v))).join(" ") });
@@ -230,7 +225,6 @@ function createMockContext({ connection, sessionPersistence } = {}) {
         };
       },
     },
-    connection,
   };
 
   const mock = {
@@ -267,7 +261,8 @@ function createMockContext({ connection, sessionPersistence } = {}) {
         headers: opts.headers,
       });
       const res = makeRes();
-      await route.handler(req, res);
+      // 0.3.x: WebServer 把准入后的 Peer 作为 handler 第三参传入
+      await route.handler(req, res, opts.peer === undefined ? DEFAULT_PEER : opts.peer);
       let json;
       try { json = res.body === "" ? undefined : JSON.parse(res.body); } catch { /* non-json */ }
       return { status: res.statusCode, headers: res.headers, body: res.body, json };
@@ -276,6 +271,8 @@ function createMockContext({ connection, sessionPersistence } = {}) {
   };
   return mock;
 }
+
+const DEFAULT_PEER = Object.freeze({ id: "test-peer", principal: { id: "test" } });
 
 function makeReq({ method, url, body = "", headers = {} }) {
   const chunks = body === "" ? [] : [Buffer.from(body)];
@@ -452,7 +449,7 @@ async function initGitRepo(cwd) {
 defineCase("exports: name / inject / apply", async (env) => {
   const { module } = await env.start();
   assert.equal(module.name, "dsh-rewind");
-  assert.deepEqual(module.inject, ["webServer", "sessions", "connection"]);
+  assert.deepEqual(module.inject, ["webServer", "sessions"]);
   assert.equal(typeof module.apply, "function");
 });
 
@@ -718,45 +715,32 @@ defineCase("store 边界: DSH_HOME 内工作区 / enabled:false / subagent 会�
   assert.equal(existsSync(storeDir(env, "s-sub")), false, "subagent 会话不应建立 checkpoint store");
 });
 
-defineCase("api 鉴权: 401/403/503 与正常放行", async (env) => {
+defineCase("api 鉴权: 声明 auth:\"required\"；无准入 peer → 503 fail-closed；有 peer → 200", async (env) => {
   const ws = await env.ws();
   const session = mkSession({ id: "s-auth", cwd: ws });
+  const { mock } = await env.start({ sessions: [session] });
 
-  const rejecting = await env.start({ sessions: [session], connection: { requestRejection: () => 401 } });
-  const denied = await rejecting.mock.api("checkpoints", { sessionId: "s-auth" });
-  assert.equal(denied.status, 401, await dumpApi("401", denied));
-  assert.equal(denied.body, "", "401 应直接 end，无 body");
-  rejecting.mock.disposeAll();
+  // 0.3.0: WebServer 路由默认 auth "required" —— 未认证请求在进入 handler 前被
+  // webserver/authorize waterfall 拦下（401/403 由 e2e-host 真机验证）。
+  const route = mock.apiRoute();
+  assert.equal(route.auth, "required", `路由应显式声明 auth:"required"（默认值，防回退）；实际=${JSON.stringify(route.auth)}`);
 
-  const forbidding = await env.start({ sessions: [session], connection: { requestRejection: () => 403 } });
-  const forbidden = await forbidding.mock.api("checkpoints", { sessionId: "s-auth" });
-  assert.equal(forbidden.status, 403, await dumpApi("403", forbidden));
-  forbidding.mock.disposeAll();
+  // 若宿主异常地没有传入准入 Peer，必须 fail closed（503），不放行。
+  const noPeer = await mock.api("checkpoints", { sessionId: "s-auth" }, { peer: null });
+  assert.equal(noPeer.status, 503, await dumpApi("no-peer", noPeer));
+  assert.equal(noPeer.json?.error?.code, "unavailable", JSON.stringify(noPeer.json));
 
-  // connection 服务存在但没有 requestRejection → fail-closed 503
-  const broken = await env.start({ sessions: [session], connection: {} });
-  const unavailable = await broken.mock.api("checkpoints", { sessionId: "s-auth" });
-  assert.equal(unavailable.status, 503, await dumpApi("503", unavailable));
-  assert.equal(unavailable.json?.error?.code, "unavailable", JSON.stringify(unavailable.json));
-  broken.mock.disposeAll();
-
-  // connection 服务整体缺失 → 同样 503（fail-closed，README 承诺）
-  const missing = await env.start({ sessions: [session], connection: null });
-  const missingRes = await missing.mock.api("checkpoints", { sessionId: "s-auth" });
-  assert.equal(missingRes.status, 503, await dumpApi("503-missing", missingRes));
-  missing.mock.disposeAll();
-
-  // 放行
-  const ok = await env.start({ sessions: [session], connection: { requestRejection: () => undefined } });
-  const allowed = await ok.mock.api("checkpoints", { sessionId: "s-auth" });
+  // 准入后的正常请求
+  const allowed = await mock.api("checkpoints", { sessionId: "s-auth" });
   assert.equal(allowed.status, 200, await dumpApi("allowed", allowed));
   assert.equal(allowed.json.ok, true);
 });
 
+
 defineCase("api 校验: 405 / 404 / 400（坏 JSON、缺字段、错类型、超大 body）", async (env) => {
   const ws = await env.ws();
   const session = mkSession({ id: "s-validate", cwd: ws });
-  const { mock } = await env.start({ sessions: [session], connection: { requestRejection: () => undefined } });
+  const { mock } = await env.start({ sessions: [session] });
 
   const getRes = await mock.api("checkpoints", {}, { method: "GET" });
   assert.equal(getRes.status, 405, await dumpApi("GET", getRes));

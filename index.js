@@ -1,7 +1,9 @@
 // Host half of @xiaoyuyu6420/dsh-rewind.
 // Per-turn workspace checkpoints (CAS blobs) + a restore HTTP API.
-// Adapted for DSH 0.2.x: route auth uses `connection.requestRejection` instead
-// of the removed `webRuntime.trustedHosts`.
+// DSH 0.3.x: webServer routes default to `auth: "required"` (WebServer runs the
+// `webserver/authorize` waterfall before the handler and passes the admitted
+// Peer as the handler's third argument); the old `connection.requestRejection`
+// fence is gone. Session event reads prefer the async `readEvents()`.
 import { createHash } from "node:crypto";
 import { createReadStream } from "node:fs";
 import { mkdir, readFile, readdir, rename, rm, stat, writeFile } from "node:fs/promises";
@@ -11,7 +13,7 @@ import { pipeline } from "node:stream/promises";
 import { execFile } from "node:child_process";
 
 const name = "dsh-rewind";
-const inject = ["webServer", "sessions", "connection"];
+const inject = ["webServer", "sessions"];
 
 const DEFAULT_IGNORE_NAMES = [
   ".git", ".dsh", "node_modules", ".pnpm-store", ".venv", "venv", "__pycache__",
@@ -592,20 +594,23 @@ function apply(ctx) {
     return off;
   }, "dsh-rewind: session cleanup");
 
-  function liveEventsOf(live) {
+  async function liveEventsOf(live) {
     try {
       // Full log: a forked session needs its inherited prefix too, because the
-      // client's atSeq may point at an inherited turn/end. DSH 0.2.1 Session
-      // exposes snapshotEvents() (deprecated but present); .events never exists.
-      if (typeof live?.snapshotEvents === "function") return live.snapshotEvents();
-      if (typeof live?.ownEvents === "function") return live.ownEvents();
+      // client's atSeq may point at an inherited turn/end.
+      // 0.3.x: Session.readEvents() is the supported async read (the sync
+      // snapshotEvents/ownEvents/eventAt family is deprecated).
+      const view = typeof live?.readonlyView === "function" ? live.readonlyView() : live;
+      if (typeof view?.readEvents === "function") return await view.readEvents();
+      if (typeof view?.snapshotEvents === "function") return view.snapshotEvents();
+      if (typeof view?.ownEvents === "function") return view.ownEvents();
     } catch {}
     return Array.isArray(live?.events) ? live.events : [];
   }
 
   async function eventsOf(sessionId) {
     const live = ctx.sessions.get(sessionId);
-    if (live !== undefined) return liveEventsOf(live);
+    if (live !== undefined) return await liveEventsOf(live);
     const persistence = ctx.get("sessionPersistence");
     if (persistence === undefined) return [];
     if (typeof persistence.open === "function") {
@@ -657,17 +662,14 @@ function apply(ctx) {
   ctx.effect(() => ctx.webServer.register({
     kind: "prefix",
     path: "/dsh-rewind/api",
-    handler: async (req, res) => {
-      const connection = Reflect.get(ctx, "connection");
-      if (connection === undefined || typeof connection.requestRejection !== "function") {
-        sendJson(res, 503, { ok: false, error: { code: "unavailable", message: "trust fence unavailable" } });
-        return;
-      }
-      const rejection = connection.requestRejection(req);
-      if (rejection !== undefined && rejection !== null) {
-        // Fail closed on an unexpected rejection shape (0.2.1 returns 401/403).
-        res.statusCode = typeof rejection === "number" ? rejection : 503;
-        res.end();
+    // 0.3.x: "required" is the default policy; the WebServer runs the
+    // webserver/authorize waterfall (token cookie check) before this handler
+    // and hands us the admitted Peer as the third argument. Fail closed if the
+    // host ever calls us without one.
+    auth: "required",
+    handler: async (req, res, peer) => {
+      if (peer === undefined || peer === null) {
+        sendJson(res, 503, { ok: false, error: { code: "unavailable", message: "admission peer unavailable" } });
         return;
       }
       if (req.method !== "POST") { sendJson(res, 405, { ok: false, error: { code: "method-error", message: "method not allowed" } }); return; }

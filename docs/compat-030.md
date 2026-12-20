@@ -1,0 +1,83 @@
+# 新宿主版本适配:DSH 0.2.2-rc.5 → 0.3.0-rc.2
+
+日期:2026-12-20。桌面向上升级到了 **0.3.0-rc.2**(minor 列车跳变),升级后
+`@xiaoyuyu6420/dsh-rewind` 0.2.2 从 `dsh.profile.bundles` 里**消失**了(用户看不到插件)。
+本轮共修三处,发布 **0.3.0**。
+
+## 1. 为什么被移除:`engines.dsh` 的预发布语义
+
+升级前 `engines.dsh = ">=0.2.2-rc.1 <0.3.0"`。
+
+| 判定方式 | 0.3.0-rc.2 是否满足 |
+|---|---|
+| `semver.satisfies(v, range, { includePrerelease: true })`(启动时 `dsh-app-boot`) | ✅ 是 |
+| `semver.satisfies(v, range)`(默认模式,升级/安装时的兼容检查) | ❌ **否** |
+
+`<0.3.0` 不包含 0.3.0 的预发布版:默认模式下没有 [0,3,0] 元组带预发布比较符的区间就拒绝它。
+兼容检查用默认模式,于是升级时判「不兼容」并把 bundle 从 `dsh.profile.bundles` 里摘掉。
+
+**修复**:`engines.dsh = ">=0.3.0-rc.1 <0.4.0"` —— 两种模式都满足,且覆盖整个 0.3.x 列车。
+
+## 2. 宿主契约 H1:Session 事件读取搬家 + `readEvents()` 成为首选
+
+- 运行时 `Session` 类从 `dsh-session` 搬到 **`dsh-session-store`**;事件数据视图在 **`dsh-session-data`**。
+- `snapshotEvents()` / `ownEvents()` / `eventAt()` 仍在(`@deprecated`,注释写明 *new calls are prohibited*),
+  新增首选的异步 **`readEvents(fromSeq?, toSeqExclusive?)`**,返回 `Promise<readonly SessionEvent[]>`。
+- 插件改动:`liveEventsOf()` 改 async,优先 `live.readonlyView().readEvents()`,
+  再退回 `snapshotEvents()` / `ownEvents()` / `.events`。
+- 守卫改动:H1 改为检查 `dsh-session-store` / `dsh-session-data` 的四个方法(`readEvents` 必检)。
+
+## 3. 宿主契约 H3:`connection.requestRejection` 移除,WebServer 路由默认要求认证
+
+指南 `v0.2.2-rc.2/connection-page-peer`:
+
+> Connection 移除 …`requestRejection`…;WebServer 注册新增 `auth: 'anonymous' | 'required' | 'deny'`,
+> 默认 `required`;HTTP 与 upgrade handler 通过可选末尾参数接收准入 Peer。
+
+0.3.0 的真实代码(`dsh-host-webserver`):
+
+```js
+authPolicy(auth, request) { return typeof auth === "function" ? auth(request) : auth ?? "required"; }
+// authorize(): webserver/authorize waterfall → 无 peer 且 required → deny 503
+// 通过后: await responder.handler(req, res, admission.peer)
+```
+
+插件改动:
+- 删掉手写的 `connection.requestRejection(req)` 闸门;路由注册显式写 `auth: "required"`;
+- handler 签名改为 `async (req, res, peer)`,并保留 fail-closed:`peer` 缺失 → `503 unavailable`;
+- `inject` 去掉不再使用的 `connection`(`["webServer", "sessions"]`)。
+- 未认证请求现在由宿主在进入 handler 前拦掉,`e2e-host` 真机断言仍是 **401**。
+
+守卫改动:H3 改为检查 `auth ?? "required"`、`webserver/authorize` waterfall、
+`policy === "required" && admission.peer === void 0`、`handler(req, res, admission.peer)`、`connection.admit(request)`。
+
+## 4. 客户端契约 C1–C11:全部通过,无需改代码
+
+0.3.0 的客户端变化(React 18→19、`ui-slots`/`ui-primitives`/`ui-dockkit` 改 immediately 动态包、
+hoc 层 `[data-slot-children]` 出口等)不触及本插件:
+
+- 插件只用 `react` 的 `createElement` / hooks / `Component` 子类(无 ReactDOM.render、无 findDOMNode、无字符串 ref);
+- 不 import 那三个动态包;
+- 操作行仍挂 `conversation.chat.turnTail`,输入框工具区仍挂 `conversation.input.left`(C4/C11 通过)。
+
+## 5. 门禁(全部跑在 0.3.0-rc.2 上)
+
+| 门禁 | 结果 |
+|---|---|
+| `check-runtime-contract.mjs` | **18/18**(H1/H3 已按新契约重写) |
+| `test-host.mjs --strict` | **19/19**(mock ctx 改为:handler 第三参传 Peer、路由须声明 `auth:"required"`;2 例旧 XFAIL 转通过) |
+| `check-client-static.mjs --strict` | **PASS** |
+| `e2e-host.mjs` | **14/14**(boot 1045ms;未认证 401 由宿主拦下) |
+| `e2e-turn.mjs` | **22/22**(两轮真实对话 → 检查点 turn1 endSeq=18 / turn2 endSeq=27 → HTTP restore 精确) |
+
+## 6. 版本与兼容范围
+
+- 插件版本:0.2.2 → **0.3.0**
+- `engines.dsh`:**`>=0.3.0-rc.1 <0.4.0`**(0.2.x 宿主请用插件 0.2.2;0.3.0 起操作行依赖
+  `conversation.chat.turnTail` 与 WebServer `auth` 路由模型)
+
+## 7. 顺带记录:官方曾在 0.3.0-alpha.1 短暂发布过 rewind UI
+
+指南 `v0.3.0-alpha.1/client-ui-rewind-removed`:`@deepseek-ai/dsh-client-ui-rewind`(实验 bundle,
+`ctx.rewind` + `rewind` Remote + 已发送消息下的「撤回并从此处重来」按钮)在 0.3.0-alpha.1 出现、
+下一版即整套移除。本插件不依赖它,不受影响;`origin: 'rewind'` 的历史会话仍可按普通会话读取。

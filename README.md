@@ -7,9 +7,9 @@
 另带常用提示词面板、输入历史 ↑↓、一键「继续」、收藏跳转、复制本轮问答，
 以及一个随状态变化的心情小表情与休息提醒。
 
-适配 **DSH 0.2.1-rc.5 与 0.2.2-rc.5**,并已在 rc.2 上完成过同一轮真机验收(boot 冒烟 14/14、Host 单测 19/19、Client 静态守护通过)。上一版只是"按新契约编写",本版把真实契约跑通并修掉了会导致动作行不渲染、回退不打开新会话、还原退化成初始状态等问题的缺陷,详见 [docs/](docs/)。
+适配 **DSH 0.3.0-rc.2**(0.2.1-rc.5 / 0.2.2-rc.5 也做过完整真机验收;0.2.x 宿主请继续用插件 0.2.2)。上一版只是"按新契约编写",本版把真实契约跑通并修掉了会导致动作行不渲染、回退不打开新会话、还原退化成初始状态等问题的缺陷,详见 [docs/](docs/)。
 
-宿主升级的逐条契约复核:[0.2.1-rc.2 → rc.5](docs/compat-rc5.md)、[0.2.1-rc.5 → 0.2.2-rc.5](docs/compat-022.md)。后者把 0.2.2 的待安装包解出 asar 与 CLI,五道门禁全部跑在新宿主上:0.2.2 只改了客户端 bundle 的最小化风格(双引号→模板字符串),依赖的契约点语义未变,**无需改运行时代码**。rc.5 曾把同步会话事件读取(`snapshotEvents`/`ownEvents`/`eventAt`)整族标为 deprecated(官方自身也仍在用,暂无同步替代品);将来若被移除,restore 会退回 baseline(功能降级、不崩溃)。
+宿主升级的逐条契约复核:[0.2.1-rc.2 → rc.5](docs/compat-rc5.md)、[0.2.1-rc.5 → 0.2.2-rc.5](docs/compat-022.md)、[0.2.2-rc.5 → 0.3.0-rc.2](docs/compat-030.md)。最新一份(0.3.0)修了三处:engines 区间在默认 semver 模式下不匹配 0.3.0 预发布(升级时 bundle 被摘除)、Session 事件读取搬去 `dsh-session-store` 并新增首选异步 `readEvents()`、`connection.requestRejection` 移除改为 WebServer 默认 `auth:"required"` + handler 收 `(req,res,peer)`;客户端契约 C1–C11 全过、无需改代码。
 
 ## 功能
 
@@ -81,7 +81,7 @@ PROFILE=web ./install.sh      # 换 profile(默认 desktop)
 
 ## 验证
 
-在 DSH **0.2.1-rc.5** 与 **0.2.2-rc.5**（macOS arm64）上均全绿：
+在 DSH **0.3.0-rc.2**（macOS arm64）上全绿(0.2.x 记录见 docs/compat-022.md)：
 
 | 门禁 | 命令 | 结果 |
 |---|---|---|
