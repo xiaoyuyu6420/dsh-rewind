@@ -5,9 +5,9 @@ English | [中文](README.md)
 Adds "re-do from before this question" to the DeepSeek Harness (DSH) Web UI:
 each question gets a row of quick actions, and rewinding the conversation lets you
 choose **whether** to also restore the workspace files the agent changed after that
-question. Also ships a saved-prompt panel, input history with ↑↓, a one-click
-"continue", starred-message jump, "copy this turn as Markdown", and a small mood
-emoji that reacts to session state plus a rest reminder.
+question. Also ships a single labelled **Quick ▾** composer menu (saved prompts,
+input history with ↑↓, one-click "continue", starred-turn jump, rest reminder)
+and "copy this turn as Markdown".
 
 Targets **DSH 0.3.0-rc.2** (0.2.1-rc.5 / 0.2.2-rc.5 were fully verified too; on 0.2.x hosts stay on plugin 0.2.2) (the same code passed full real-host verification on rc.2:
 boot smoke 14/14, host unit tests 19/19, client static guard). The previous cut was only
@@ -34,13 +34,16 @@ removed, restore degrades to the baseline snapshot (feature loss, no crash).
 | 📋 Copy Markdown | Copy this turn's question + answer as Markdown |
 | ⭐ Star | Star/unstar a message; jump back to it from the composer |
 
-### Composer toolbar
+### Composer: one labelled "Quick ▾" menu
 
-- 📝 **Saved prompts** — locally stored phrases, click to fill the composer, editable
-- ▶ **Continue** — send "continue" in one click (turns red when it fails)
-- 🕘 **Input history** — dropdown, plus **↑↓ recall directly in an empty composer**
-- ★ **Starred** — list starred messages and jump to that turn
-- 😴/🤔/✨/🧋 **Mood emoji** — reacts to running / finished / rest-reminder
+The left of the composer has a single text button **Quick ▾** (no more row of unlabelled icons).
+Its menu labels every item:
+
+- **Saved prompts** — locally stored phrases, click to fill the composer, editable
+- **Continue** — send "continue" in one click
+- **Input history** — pick from a list; **↑↓ still recalls directly in an empty composer**
+- **Starred turns** — list starred messages and jump to that turn
+- **Rest reminder** — nudges you to take a break (toggle in the menu)
 
 ### Host half
 

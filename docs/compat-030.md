@@ -107,3 +107,19 @@ hoc 层 `[data-slot-children]` 出口等)不触及本插件:
 
 备注:0.3.0 还新增了 `conversation.chat.user-actions`(每条 **user 消息**的官方动作槽)。
 本轮按用户要求并入上面那条官方行,未挂 user-actions;若要“每条提问正下方”,可直接改挂它。
+
+
+## 9. 0.3.2:输入框左侧 5 个无标签图标 → 一个「快捷 ▾」菜单(用户反馈)
+
+用户反馈:输入框左侧那排小图标(🤔 📄 ▶ 🕊 ⭐)没有文字、"完全看不懂、很乱"。
+
+改动:
+
+- 删除 5 个 `conversation.input.left` 条目(id: dsh-rewind-phrases / -continue / -history / -stars / -companion),
+  改为**一个** `dsh-rewind-quick` 条目:带文字的「快捷 ▾」按钮 + 菜单;
+- 菜单每项都有中文标签:常用提示词(子菜单:短语列表/编辑)、继续、输入历史(子菜单)、
+  收藏的轮次(子菜单)、休息提醒(开/关,持久化 `dsh-rewind.restEnabled`);
+- 心情表情不再常驻输入栏;休息提醒的 toast 与原有 45 分钟计时保留(可在菜单里关);
+- 旧的 4 个图标组件与 `Companion` 合并为 `QuickMenu`(内含 `useCompanion` hook)。
+
+门禁不变:guard 18/18、client-static PASS、test-host 19/19、e2e-host 14/14、e2e-turn 22/22。

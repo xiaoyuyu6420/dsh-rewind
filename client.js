@@ -58,6 +58,12 @@ window.__ModuleLoader__.load({
       confirm: "确认",
       errorPrefix: "操作失败：",
       mood: "状态",
+      quickMenu: "快捷",
+      quickMenuTitle: "快捷工具：提示词 / 历史 / 收藏 / 休息提醒",
+      quickBack: "返回",
+      restReminder: "休息提醒",
+      restOn: "开",
+      restOff: "关",
       "mood.cheer1": "这轮结束啦，辛苦 ☕",
       "mood.cheer2": "搞定 ✨ 继续加油",
       "mood.cheer3": "稳稳的，挺好 🌿",
@@ -101,6 +107,12 @@ window.__ModuleLoader__.load({
       confirm: "Confirm",
       errorPrefix: "Failed: ",
       mood: "Status",
+      quickMenu: "Quick",
+      quickMenuTitle: "Quick tools: prompts / history / stars / rest reminder",
+      quickBack: "Back",
+      restReminder: "Rest reminder",
+      restOn: "On",
+      restOff: "Off",
       "mood.cheer1": "That turn's done — nice work ☕",
       "mood.cheer2": "Done ✨ keep going",
       "mood.cheer3": "Smooth 🌿",
@@ -641,104 +653,14 @@ window.__ModuleLoader__.load({
     };
     const popRow = { display: "block", width: "100%", textAlign: "left", padding: "6px 8px", border: "none", background: "transparent", color: "inherit", cursor: "pointer", borderRadius: "6px", fontSize: "13px" };
 
-    function PhrasePanel(props) {
-      const { sessionId, t, ctx } = props;
-      useActiveSession(sessionId);
-      const [open, setOpen] = useState(false);
-      const [editing, setEditing] = useState(false);
-      const [draft, setDraft] = useState("");
-      const [phrases, setPhrases] = useState(loadPhrases);
-      const insert = (text) => { void setDraftOn(ctx, sessionId, text); setOpen(false); };
-      const save = () => {
-        const next = draft.split("\n").map((s) => s.trim()).filter((s) => s !== "");
-        writeStore(PHRASES_KEY, next);
-        setPhrases(next);
-        setEditing(false);
-      };
-      return h("div", { style: { position: "relative", display: "inline-flex", alignItems: "center" } },
-        h("button", { type: "button", style: composerBtn, title: t("phrasePanel"), onClick: () => { setOpen((v) => !v); setEditing(false); } }, h(PhraseIcon)),
-        open ? h("div", { style: popBase },
-          editing
-            ? h("div", null,
-                h("textarea", { style: { width: "100%", minHeight: 120, boxSizing: "border-box", background: "transparent", color: "inherit", border: "1px solid var(--dsw-alias-border-l1, #333)", borderRadius: "6px", padding: 6, fontSize: 13 }, value: draft, onChange: (e) => setDraft(e.target.value), placeholder: t("phraseHint") }),
-                h("div", { style: { display: "flex", justifyContent: "flex-end", gap: 6, marginTop: 6 } },
-                  h("button", { type: "button", style: popRow, onClick: save }, t("phraseSave")),
-                  h("button", { type: "button", style: popRow, onClick: () => setEditing(false) }, t("cancel"))))
-            : h("div", null,
-                phrases.length === 0 ? h("div", { style: { ...popRow, cursor: "default", opacity: 0.6 } }, t("phraseEmpty")) : null,
-                phrases.map((p) => h("button", { key: p, type: "button", style: popRow, onClick: () => insert(p) }, p)),
-                h("div", { style: { display: "flex", justifyContent: "flex-end", gap: 6, marginTop: 4, borderTop: "1px solid var(--dsw-alias-border-l1, #333)", paddingTop: 6 } },
-                  h("button", { type: "button", style: popRow, onClick: () => { setDraft(phrases.join("\n")); setEditing(true); } }, t("phraseEdit"))))) : null
-      );
-    }
+    // ---- composer quick menu ----
+    // 原本这里有 5 个无文字小图标（提示词 / 继续 / 历史 / 收藏 / 心情）。反馈「看不懂、很乱」后
+    // 收成一个带文字的「快捷 ▾」按钮 + 菜单：每项都有文字标签，不再占一排。
+    const REST_ENABLED_KEY = "dsh-rewind.restEnabled";
+    function restEnabled() { return readStore(REST_ENABLED_KEY, true) !== false; }
+    function setRestEnabled(on) { writeStore(REST_ENABLED_KEY, on); }
 
-    function ContinueButton(props) {
-      const { sessionId, t, ctx } = props;
-      useActiveSession(sessionId);
-      const [busy, setBusy] = useState(false);
-      const [failed, setFailed] = useState(false);
-      const onClick = async () => {
-        if (busy) return;
-        setBusy(true);
-        setFailed(false);
-        const sent = await runGuarded(() => sendText(ctx, sessionId, t("continueText")));
-        setBusy(false);
-        if (!sent.ok || sent.value !== true) setFailed(true);
-      };
-      return h("button", {
-        type: "button", style: { ...composerBtn, color: failed ? "#d9534f" : undefined },
-        title: failed ? t("continueFailed") : t("continueBtn"), disabled: busy, onClick: () => void onClick()
-      }, h(ContinueIcon));
-    }
-
-    function HistoryButton(props) {
-      const { sessionId, t, ctx } = props;
-      useActiveSession(sessionId);
-      useEffect(() => { ensurePromptWrapped(sessionId); }, [sessionId]);
-      const [open, setOpen] = useState(false);
-      const [items, setItems] = useState(() => historyCache.get(sessionId) ?? loadHistory(sessionId));
-      const refresh = () => setItems(historyCache.get(sessionId) ?? loadHistory(sessionId));
-      const pick = (text) => { void setDraftOn(ctx, sessionId, text); setOpen(false); };
-      return h("div", { style: { position: "relative", display: "inline-flex", alignItems: "center" } },
-        h("button", { type: "button", style: composerBtn, title: t("history"), onClick: () => { refresh(); setOpen((v) => !v); } }, h(HistoryIcon)),
-        open ? h("div", { style: popBase },
-          items.length === 0 ? h("div", { style: { ...popRow, cursor: "default", opacity: 0.6 } }, t("historyEmpty"))
-            : items.slice().reverse().map((p, i) => h("button", { key: `${i}-${p.slice(0, 20)}`, type: "button", style: popRow, onClick: () => pick(p) }, p))
-        ) : null
-      );
-    }
-
-    function StarPanel(props) {
-      const { sessionId, t } = props;
-      useActiveSession(sessionId);
-      const [open, setOpen] = useState(false);
-      const [stars, setStars] = useState(() => loadStars(sessionId));
-      const refresh = () => setStars(loadStars(sessionId));
-      const jump = (turn) => { jumpToTurn(turn); setOpen(false); };
-      return h("div", { style: { position: "relative", display: "inline-flex", alignItems: "center" } },
-        h("button", { type: "button", style: composerBtn, title: t("starred"), onClick: () => { refresh(); setOpen((v) => !v); } }, h(StarIcon, { filled: true })),
-        open ? h("div", { style: popBase },
-          stars.length === 0 ? h("div", { style: { ...popRow, cursor: "default", opacity: 0.6 } }, t("starredEmpty"))
-            : stars.map((turn) => h("button", { key: String(turn), type: "button", style: popRow, onClick: () => jump(turn) }, t("starTurn", { turn })))
-        ) : null
-      );
-    }
-
-    // ---- mood companion ----
-    const MOOD_CHEER = ["mood.cheer1", "mood.cheer2", "mood.cheer3", "mood.cheer4"];
-    const MOOD_REST = ["mood.rest1", "mood.rest2"];
-    const REST_DEFAULT_MS = 45 * 60 * 1000;
-    const pickOne = (arr) => arr[Math.floor(Math.random() * arr.length)] ?? arr[0];
-    function restIntervalMs() {
-      const raw = safeCompute(null, () => localStorage.getItem("dsh-rewind.restIntervalMs"));
-      const v = Number(raw);
-      if (Number.isFinite(v) && v >= 60 * 1000) return v;
-      return REST_DEFAULT_MS;
-    }
-
-    function Companion(props) {
-      const { sessionId, t, ctx } = props;
-      useActiveSession(sessionId);
+    function useCompanion(ctx, sessionId, t) {
       const readRunning = () => safeCompute(false, () => ctx.sessions.list.getSnapshot().byId[sessionId]?.running === true);
       const [running, setRunning] = useState(readRunning);
       const [mood, setMood] = useState(null);
@@ -754,10 +676,10 @@ window.__ModuleLoader__.load({
           if (r && !prev.current) activeSince.current = now;
           else if (!r && prev.current) {
             activeSince.current = null;
-            setMood({ emoji: "✨", text: t(pickOne(MOOD_CHEER)), until: now + 4000 });
+            if (restEnabled()) setMood({ emoji: "✨", text: t(pickOne(MOOD_CHEER)), until: now + 4000 });
           }
           prev.current = r;
-          if (r && activeSince.current !== null && now - activeSince.current >= restIntervalMs() && now - lastRemind.current >= restIntervalMs()) {
+          if (restEnabled() && r && activeSince.current !== null && now - activeSince.current >= restIntervalMs() && now - lastRemind.current >= restIntervalMs()) {
             lastRemind.current = now;
             setMood({ emoji: "🧋", text: t(pickOne(MOOD_REST)), until: now + 6000 });
           }
@@ -766,9 +688,98 @@ window.__ModuleLoader__.load({
         return () => clearInterval(id);
       }, [sessionId, ctx, t]);
 
-      const emoji = mood !== null ? mood.emoji : running ? "🤔" : "😴";
+      return mood;
+    }
+
+    function QuickMenu(props) {
+      const { sessionId, t, ctx } = props;
+      useActiveSession(sessionId);
+      const mood = useCompanion(ctx, sessionId, t);
+      const [open, setOpen] = useState(false);
+      const [view, setView] = useState("root");
+      const [editing, setEditing] = useState(false);
+      const [draft, setDraft] = useState("");
+      const [phrases, setPhrases] = useState(loadPhrases);
+      const [items, setItems] = useState(() => historyCache.get(sessionId) ?? loadHistory(sessionId));
+      const [stars, setStars] = useState(() => loadStars(sessionId));
+      const [busy, setBusy] = useState(false);
+      const [failed, setFailed] = useState(false);
+      const [restOn, setRestOn] = useState(() => restEnabled());
+
+      useEffect(() => { ensurePromptWrapped(sessionId); }, [sessionId]);
+
+      const close = () => { setOpen(false); setView("root"); setEditing(false); };
+      const openView = (v) => {
+        if (v === "history") setItems(historyCache.get(sessionId) ?? loadHistory(sessionId));
+        if (v === "stars") setStars(loadStars(sessionId));
+        setEditing(false);
+        setView(v);
+      };
+      const insert = (text) => { void setDraftOn(ctx, sessionId, text); close(); };
+      const save = () => {
+        const next = draft.split("\n").map((s) => s.trim()).filter((s) => s !== "");
+        writeStore(PHRASES_KEY, next);
+        setPhrases(next);
+        setEditing(false);
+      };
+      const doContinue = async () => {
+        if (busy) return;
+        setBusy(true);
+        setFailed(false);
+        const sent = await runGuarded(() => sendText(ctx, sessionId, t("continueText")));
+        setBusy(false);
+        if (!sent.ok || sent.value !== true) setFailed(true);
+        else close();
+      };
+      const toggleRest = () => { const next = !restOn; setRestOn(next); setRestEnabled(next); };
+
+      const menuRow = (label, onClick, opts = {}) => h("button", {
+        type: "button",
+        style: { ...popRow, display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 },
+        disabled: opts.disabled === true,
+        onClick
+      }, h("span", null, label), opts.hint === undefined ? null : h("span", { style: { opacity: 0.45, fontSize: 12 } }, opts.hint));
+
       return h("div", { style: { position: "relative", display: "inline-flex", alignItems: "center" } },
-        h("button", { type: "button", style: { ...composerBtn, fontSize: 14 }, title: t("mood"), onClick: () => setMood(null) }, emoji),
+        h("button", {
+          type: "button",
+          style: { ...composerBtn, fontSize: 13, gap: 2, padding: "4px 6px" },
+          title: t("quickMenuTitle"),
+          onClick: () => { if (open) close(); else { setOpen(true); setView("root"); } }
+        }, t("quickMenu"), h("span", { style: { fontSize: 10, opacity: 0.7 } }, "▾")),
+        open ? h("div", { style: { ...popBase, minWidth: 220 } },
+          editing
+            ? h("div", null,
+                h("textarea", { style: { width: "100%", minHeight: 120, boxSizing: "border-box", background: "transparent", color: "inherit", border: "1px solid var(--dsw-alias-border-l1, #333)", borderRadius: "6px", padding: 6, fontSize: 13 }, value: draft, onChange: (e) => setDraft(e.target.value), placeholder: t("phraseHint") }),
+                h("div", { style: { display: "flex", justifyContent: "flex-end", gap: 6, marginTop: 6 } },
+                  h("button", { type: "button", style: popRow, onClick: save }, t("phraseSave")),
+                  h("button", { type: "button", style: popRow, onClick: () => setEditing(false) }, t("cancel"))))
+            : view === "root"
+              ? h("div", null,
+                  menuRow(t("phrasePanel"), () => openView("phrases"), { hint: "›" }),
+                  menuRow(t("continueBtn"), () => void doContinue(), { hint: busy ? "…" : "⏎", disabled: busy }),
+                  menuRow(t("history"), () => openView("history"), { hint: "›" }),
+                  menuRow(t("starred"), () => openView("stars"), { hint: "›" }),
+                  menuRow(t("restReminder"), toggleRest, { hint: restOn ? t("restOn") : t("restOff") }),
+                  failed ? h("div", { style: { padding: "4px 8px", fontSize: 12, color: "#d9534f" } }, t("continueFailed")) : null)
+              : view === "phrases"
+                ? h("div", null,
+                    menuRow("‹ " + t("quickBack"), () => setView("root")),
+                    phrases.length === 0 ? h("div", { style: { ...popRow, cursor: "default", opacity: 0.6 } }, t("phraseEmpty")) : null,
+                    phrases.map((p) => h("button", { key: p, type: "button", style: popRow, onClick: () => insert(p) }, p)),
+                    h("div", { style: { display: "flex", justifyContent: "flex-end", gap: 6, marginTop: 4, borderTop: "1px solid var(--dsw-alias-border-l1, #333)", paddingTop: 6 } },
+                      h("button", { type: "button", style: popRow, onClick: () => { setDraft(phrases.join("\n")); setEditing(true); } }, t("phraseEdit"))))
+                : view === "history"
+                  ? h("div", null,
+                      menuRow("‹ " + t("quickBack"), () => setView("root")),
+                      items.length === 0
+                        ? h("div", { style: { ...popRow, cursor: "default", opacity: 0.6 } }, t("historyEmpty"))
+                        : items.slice().reverse().map((p, i) => h("button", { key: `${i}-${p.slice(0, 20)}`, type: "button", style: popRow, onClick: () => insert(p) }, p)))
+                  : h("div", null,
+                      menuRow("‹ " + t("quickBack"), () => setView("root")),
+                      stars.length === 0
+                        ? h("div", { style: { ...popRow, cursor: "default", opacity: 0.6 } }, t("starredEmpty"))
+                        : stars.map((turn) => h("button", { key: String(turn), type: "button", style: popRow, onClick: () => { jumpToTurn(turn); close(); } }, t("starTurn", { turn }))))) : null,
         mood !== null ? h("div", { style: {
           position: "fixed", left: "50%", transform: "translateX(-50%)", bottom: 84, zIndex: 1100,
           background: "var(--dsw-alias-bg-layer-1, #fff)", color: "var(--dsw-alias-label-primary, inherit)",
@@ -802,24 +813,8 @@ window.__ModuleLoader__.load({
         }, (p) => guardSlot("conversation.chat.assistant-actions", TurnActions({ ...p, ctx }))));
 
         ctx.slots.inject("conversation.input.left", () => ctx.slots.register({
-          name: "conversation.input.left", id: "dsh-rewind-phrases", order: 100, locale: NS, inject: (sessionId) => ({ sessionId })
-        }, (p) => guardSlot("conversation.input.left", PhrasePanel({ ...p, ctx }))));
-
-        ctx.slots.inject("conversation.input.left", () => ctx.slots.register({
-          name: "conversation.input.left", id: "dsh-rewind-continue", order: 101, locale: NS, inject: (sessionId) => ({ sessionId })
-        }, (p) => guardSlot("conversation.input.left", ContinueButton({ ...p, ctx }))));
-
-        ctx.slots.inject("conversation.input.left", () => ctx.slots.register({
-          name: "conversation.input.left", id: "dsh-rewind-history", order: 102, locale: NS, inject: (sessionId) => ({ sessionId })
-        }, (p) => guardSlot("conversation.input.left", HistoryButton({ ...p, ctx }))));
-
-        ctx.slots.inject("conversation.input.left", () => ctx.slots.register({
-          name: "conversation.input.left", id: "dsh-rewind-stars", order: 103, locale: NS, inject: (sessionId) => ({ sessionId })
-        }, (p) => guardSlot("conversation.input.left", StarPanel({ ...p, ctx }))));
-
-        ctx.slots.inject("conversation.input.left", () => ctx.slots.register({
-          name: "conversation.input.left", id: "dsh-rewind-companion", order: 90, locale: NS, inject: (sessionId) => ({ sessionId })
-        }, (p) => guardSlot("conversation.input.left", Companion({ ...p, ctx }))));
+          name: "conversation.input.left", id: "dsh-rewind-quick", order: 90, locale: NS, inject: (sessionId) => ({ sessionId })
+        }, (p) => guardSlot("conversation.input.left", QuickMenu({ ...p, ctx }))));
 
         ctx.effect(() => {
           const onKey = (e) => {
