@@ -237,13 +237,14 @@ const CONTRACTS = [
   },
   {
     id: "C11",
-    title: "dsh-client-ui-chat / client-runner: 官方每轮操作槽 conversation.chat.turnTail（list/session）存在，owner props 为 {turn, seq, openFile}",
-    why: "插件「每轮问答下方的操作行」自 0.2.2 起挂在官方 turnTail 槽；槽名、kind/scope 或 owner props 变化会让操作行整块消失（0.2.2 前用自定义 chat node，已弃用）。",
+    title: "dsh-client-ui-chat / client-runner: 官方助手消息操作槽 conversation.chat.assistant-actions（list/session）存在，owner props 为 {messageId}，并作为 extraActions 并入 MessageIconActions 行",
+    why: "插件「回退/重发/复制/收藏」操作行 0.3.0 起并入官方消息操作行（复制/反馈/用量同一行）；槽名、kind/scope、owner props 或 extraActions 接缝变化会让操作行整块消失。",
     files: ["dsh-client-ui-chat/lib/client.js", "dsh-cordis-client-runner/lib/client.js"],
     needs: [
-      { label: "slot 契约 {key:`conversation.chat.turnTail`,kind:`list`,scope:`session`}", re: /\{key:`conversation\.chat\.turnTail`,kind:`list`,scope:`session`/ },
-      { label: "owner props: turn: TurnLocation / seq: number / openFile", re: /turn:\s*TurnLocation[\s\S]{0,240}?seq:\s*number[\s\S]{0,240}?openFile/ },
-      { label: "chat 渲染侧 renderSlot(`conversation.chat.turnTail`,{turn,seq:...})", re: /renderSlot\(`conversation\.chat\.turnTail`,\{turn,seq:/ },
+      { label: "slot 契约 {key:`conversation.chat.assistant-actions`,kind:`list`,scope:`session`}", re: /\{key:`conversation\.chat\.assistant-actions`,kind:`list`,scope:`session`/ },
+      { label: "owner props: messageId: MessageId", re: /messageId:\s*MessageId/ },
+      { label: "chat 渲染侧 renderSlot(`conversation.chat.assistant-actions`,{messageId})", re: /renderSlot\(`conversation\.chat\.assistant-actions`,\{messageId\}\)/ },
+      { label: "MessageIconActions extraActions 接缝", re: /extraActions:\s*assistantActions/ },
     ],
   },
 ];

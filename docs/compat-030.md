@@ -58,7 +58,7 @@ hoc 层 `[data-slot-children]` 出口等)不触及本插件:
 
 - 插件只用 `react` 的 `createElement` / hooks / `Component` 子类(无 ReactDOM.render、无 findDOMNode、无字符串 ref);
 - 不 import 那三个动态包;
-- 操作行仍挂 `conversation.chat.turnTail`,输入框工具区仍挂 `conversation.input.left`(C4/C11 通过)。
+- 操作行 0.3.0 时先挂 `conversation.chat.turnTail`;随后 0.3.1 按用户反馈并入官方消息操作行 `conversation.chat.assistant-actions`(见 §8)。输入框工具区仍挂 `conversation.input.left`(C4/C11 通过)。
 
 ## 5. 门禁(全部跑在 0.3.0-rc.2 上)
 
@@ -81,3 +81,29 @@ hoc 层 `[data-slot-children]` 出口等)不触及本插件:
 指南 `v0.3.0-alpha.1/client-ui-rewind-removed`:`@deepseek-ai/dsh-client-ui-rewind`(实验 bundle,
 `ctx.rewind` + `rewind` Remote + 已发送消息下的「撤回并从此处重来」按钮)在 0.3.0-alpha.1 出现、
 下一版即整套移除。本插件不依赖它,不受影响;`origin: 'rewind'` 的历史会话仍可按普通会话读取。
+
+## 8. 0.3.1:操作行并入官方「消息操作行」(用户反馈后调整)
+
+0.3.0 的方案把操作行挂在 `conversation.chat.turnTail` → 渲染成轮次尾部**另一行**
+(截图里在官方行的右上方),与官方操作行分离。用户反馈:应该并进左边那条官方行
+(复制 / 👍 👎 / 分支 / 用量 / 时间),排在其后。
+
+0.3.0 的 `conversation.chat.assistant-actions`(list/session,owner props `{ messageId }`)
+正是这条官方行:官方 `MessageIconActions` 把它作为 `extraActions` 渲染在 `.actions` 行内
+(与复制/分支/用量/时间同一个 flex 行)。
+
+改动:
+
+- 注销 `conversation.chat.turnTail` 条目,改注册 `conversation.chat.assistant-actions`
+  (id `dsh-rewind-actions`,order 100,locale NS);
+- owner props 只有 `messageId`:新增 `analyzeMessage(chatSnap, messageId)` —— 在 chat 快照里找
+  `data.messageId === messageId` 的节点,取其 `location.turn.turn`,再复用 `analyzeTurn(turn, …)`
+  得到提问节点与切点边界;
+- 外层容器改为 `display:inline-flex; order:999` → 在官方 `.actions` 的 flex 行里排到**最末**
+  (用量/时间之后);
+- 契约守卫 C11 改为盯 `conversation.chat.assistant-actions`:slot 契约 key/kind/scope、
+  owner props `messageId: MessageId`、`renderSlot(\`conversation.chat.assistant-actions\`,{messageId})`、
+  `extraActions: assistantActions` 接缝。
+
+备注:0.3.0 还新增了 `conversation.chat.user-actions`(每条 **user 消息**的官方动作槽)。
+本轮按用户要求并入上面那条官方行,未挂 user-actions;若要“每条提问正下方”,可直接改挂它。
