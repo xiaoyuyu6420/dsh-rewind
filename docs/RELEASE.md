@@ -107,6 +107,7 @@ git tag v0.2.0 && git push origin v0.2.0   # 打 tag 让流水线留痕(幂等,�
 | 0.2.2 | 2026-12-13 | 修复 0.2.2 真机上「每条提问下方操作行不渲染」:弃用自定义 chat node,改用官方槽 `conversation.chat.turnTail`;`engines.dsh` 收紧到 `>=0.2.2-rc.1`;守卫新增 C11。见 [compat-022.md](./compat-022.md) §8 | ⛔ 同上 |
 | 0.3.0 | 2026-12-20 | 适配 DSH **0.3.0-rc.2**:① `engines.dsh` 改为 `>=0.3.0-rc.1 <0.4.0`(旧区间在默认 semver 模式下不匹配 0.3.0 预发布 → 升级时 bundle 被摘除);② H1:Session 事件读取改走 `readEvents()`(异步,首选),`snapshotEvents` 系降为回退;③ H3:`connection.requestRejection` 已移除 → 路由 `auth:"required"` + handler 收 `(req,res,peer)`。客户端 C1–C11 全过、无需改代码。见 [compat-030.md](./compat-030.md) | ⛔ 同上 |
 | 0.3.1 | 2026-12-24 | UI 调整:操作行从 `conversation.chat.turnTail` 另一行并入官方消息操作行 `conversation.chat.assistant-actions`(复制/👍👎/用量同一行,`order:999` 排最末);新增 `analyzeMessage(messageId)`;守卫 C11 改盯 assistant-actions。见 [compat-030.md](./compat-030.md) §8 | ⛔ 同上 |
+| 0.3.3 | 2026-12-25 | 修:0.3.1 的 assistant-actions 挂点不渲染(消息 id 在 data.finalNode.messageId);按用户反馈改挂**用户消息**操作行 `conversation.chat.user-actions`(时间/复制同一行)。见 [compat-030.md](./compat-030.md) §10 | ⛔ 同上 |
 
 0.2.2-rc.5 的验证方式:**不重启宿主**,直接从更新器缓存
 (`~/Library/Caches/@deepseek-aidsh-desktop-updater/pending/deepseek-harness-0.2.2-rc.5-mac-arm64.zip`)

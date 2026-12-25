@@ -143,7 +143,7 @@ Client (browser localStorage):
   content is not stored, so they are `skipped` on restore.
 - A session workspace that is an **ancestor of `$DSH_HOME`** (for example the whole
   home directory) is not tracked, so `~/.dsh` (including credentials) never enters snapshots.
-- The action row is mounted into the host's official message action row (`conversation.chat.assistant-actions`,
+- The action row is mounted into the official action row of the **user message** you sent (`conversation.chat.user-actions`,
   the same row as the shipped copy/feedback buttons), so it appears once the turn **finishes**;
   that turn's `/skill` name decoration (presentation only).
 - History/stars live in browser localStorage per session; rewind/fork renumbers turns,

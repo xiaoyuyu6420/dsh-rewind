@@ -123,3 +123,23 @@ hoc 层 `[data-slot-children]` 出口等)不触及本插件:
 - 旧的 4 个图标组件与 `Companion` 合并为 `QuickMenu`(内含 `useCompanion` hook)。
 
 门禁不变:guard 18/18、client-static PASS、test-host 19/19、e2e-host 14/14、e2e-turn 22/22。
+
+
+## 10. 0.3.3:改挂用户消息的操作行 conversation.chat.user-actions
+
+用户反馈(截图):0.3.1 的 assistant-actions 方案**没有显示**;并且「编辑按钮放在用户发出去的消息那里比较合适」。
+
+原因:0.3.0 的 assistant-step 节点没有 `data.messageId` —— 那个 owner props 的 messageId 来自
+`closing.finalNode.messageId`(挂在 assistant-step `data.finalNode` 下),`analyzeMessage` 按
+`n.data.messageId` 找不到节点 → 返回 null → 整条不渲染。
+
+修复:**改用 `conversation.chat.user-actions`**(list/session,owner props `{ messageId }`),
+由 `UserMessageNodeView` 的 `MessageIconActions`(`clock: start`)以 `extraActions` 渲染 ——
+就是用户消息气泡下面「11:30  📋」那一行:
+
+- `analyzeUserMessage(chatSnap, messageId)`:`n.kind === "user" && n.data.messageId === messageId`
+  (0.3.0 user 节点 = `{kind:\`user\`, messageId:event.data.id, seq:event.seq, ...}`)→
+  `location.turn.turn` → `analyzeTurn(turn, n.data.seq)`;
+- `order:999` 的 inline-flex 容器仍让按钮排在时间/复制之后;
+- 守卫 C11 改盯 `conversation.chat.user-actions`:slot 契约 / `messageId: MessageId` /
+  `renderSlot(\`conversation.chat.user-actions\`,{messageId:data.messageId})` / `extraActions: userActions`。

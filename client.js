@@ -6,10 +6,11 @@
 // SlotErrorBoundary, every pure computation through safeCompute, every async
 // flow through runGuarded, and every DOM touch through safeDom.
 //
-// DSH 0.3.0 起,操作行并入官方「消息操作行」:槽 conversation.chat.assistant-actions
-// (list/session,owner props `{ messageId }`),由官方 MessageIconActions 以
-// extraActions 渲染 —— 与复制/👍👎/用量/时间同一行,用 CSS order:999 排到最末。
-// (0.2.2 的 turnTail 写法、更早的自定义 chat node 写法均已移除。)
+// DSH 0.3.2 起,操作行挂在「用户发出那条消息」的官方操作行:槽 conversation.chat.user-actions
+// (list/session,owner props `{ messageId }`),由官方 MessageIconActions 以 extraActions
+// 渲染 —— 与该条的时间/复制同一行,用 CSS order:999 排到最末。
+// (0.3.1 试过 assistant-actions:那里 owner messageId 对应 assistant-step 的
+//  data.finalNode.messageId,按 data.messageId 找不到节点 → 不渲染,已弃用。)
 // open via `uiWorkspace.openSession`, archive via `workspaces.archiveSession({ sessionId })`,
 // prompt via `session.prompt([{ type: "text", text }], "queue")`,
 // create accepts `{ workspaceId }` or `{ cwd }`.
@@ -395,21 +396,21 @@ window.__ModuleLoader__.load({
       return { turn: turnNumber, nodeSeq, userText, isLastQuestion, boundarySeq };
     }
     /**
-     * Resolve one assistant message (official owner props `messageId`) to its
-     * turn, then reuse the turn-level analysis. Backs the official per-message
-     * action row (`conversation.chat.assistant-actions`).
+     * Resolve one durable user message (official owner props `messageId` of
+     * `conversation.chat.user-actions`) to its turn, then reuse the turn-level
+     * analysis. 用户节点的 data.messageId = user/message 事件的 id(0.3.0 chat:
+     * {kind:`user`, messageId:event.data.id, seq:event.seq, ...})。
      */
-    function analyzeMessage(chatSnap, messageId) {
+    function analyzeUserMessage(chatSnap, messageId) {
       if (messageId === undefined || messageId === null) return null;
       const nodes = safeCompute([], () => [...chatSnap.nodes.values()]);
       for (const n of nodes) {
-        if (n === null || n === undefined) continue;
-        const mid = n.data?.messageId ?? n.messageId;
-        if (mid !== messageId) continue;
+        if (n === null || n === undefined || n.kind !== "user") continue;
+        if (n.data?.messageId !== messageId) continue;
         const location = n.location;
         if (location !== null && location !== undefined && (location.kind === "turn" || location.kind === "step")) {
           const tn = Number(location.turn?.turn);
-          if (Number.isInteger(tn)) return analyzeTurn(chatSnap, tn, undefined);
+          if (Number.isInteger(tn)) return analyzeTurn(chatSnap, tn, n.data?.seq);
         }
       }
       return null;
@@ -474,17 +475,17 @@ window.__ModuleLoader__.load({
       return useHook((snap) => safeCompute(fallback, () => select(snap)));
     }
 
-    // ---- per-message action row: 并入官方助手消息操作行(复制/反馈/用量同一行) ----
+    // ---- per-message action row: 挂在「用户发出的那条消息」的官方操作行 ----
     function TurnActions(props) {
-      // Owner props from `conversation.chat.assistant-actions`: { messageId }.
-      // 由 messageId 反查该条所属 turn,再按 turn 定位该轮提问节点。
+      // Owner props from `conversation.chat.user-actions`: { messageId }(用户消息 id)。
+      // 由 messageId 找 user 节点,取 location.turn.turn,再走 analyzeTurn。
       const { messageId, sessionId, useChat, t, ctx } = props;
       // Selectors MUST return primitives: the session standard hook is
       // useSyncExternalStoreWithSelector bound to a freshly created selector
       // identity on every render, so a fresh object would read as a changed
       // snapshot forever. The info tuple is encoded into one stable string.
       const infoKey = useSnapshot(useChat, "", (snap) => {
-        const q = analyzeMessage(snap, messageId);
+        const q = analyzeUserMessage(snap, messageId);
         if (q === null) return "";
         return [q.turn, q.nodeSeq ?? "", q.boundarySeq ?? "", q.isLastQuestion ? 1 : 0, q.userText].join("\u0000");
       });
@@ -502,7 +503,7 @@ window.__ModuleLoader__.load({
         };
       });
       const mdText = useSnapshot(useChat, "", (snap) => {
-        const q = analyzeMessage(snap, messageId);
+        const q = analyzeUserMessage(snap, messageId);
         if (q === null) return "";
         return `## Q\n${q.userText}\n\n## A\n${assistantTextOfTurn(snap, q.turn)}`;
       });
@@ -808,9 +809,9 @@ window.__ModuleLoader__.load({
           return () => style.remove();
         }, "dsh-rewind: icon styles");
 
-        ctx.slots.inject("conversation.chat.assistant-actions", () => ctx.slots.register({
-          name: "conversation.chat.assistant-actions", id: "dsh-rewind-actions", order: 100, locale: NS, inject: (sessionId) => ({ sessionId })
-        }, (p) => guardSlot("conversation.chat.assistant-actions", TurnActions({ ...p, ctx }))));
+        ctx.slots.inject("conversation.chat.user-actions", () => ctx.slots.register({
+          name: "conversation.chat.user-actions", id: "dsh-rewind-actions", order: 100, locale: NS, inject: (sessionId) => ({ sessionId })
+        }, (p) => guardSlot("conversation.chat.user-actions", TurnActions({ ...p, ctx }))));
 
         ctx.slots.inject("conversation.input.left", () => ctx.slots.register({
           name: "conversation.input.left", id: "dsh-rewind-quick", order: 90, locale: NS, inject: (sessionId) => ({ sessionId })
