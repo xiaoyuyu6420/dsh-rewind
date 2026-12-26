@@ -143,3 +143,25 @@ hoc 层 `[data-slot-children]` 出口等)不触及本插件:
 - `order:999` 的 inline-flex 容器仍让按钮排在时间/复制之后;
 - 守卫 C11 改盯 `conversation.chat.user-actions`:slot 契约 / `messageId: MessageId` /
   `renderSlot(\`conversation.chat.user-actions\`,{messageId:data.messageId})` / `extraActions: userActions`。
+
+
+## 11. 0.3.4:修 QuickMenu 丢失的 restIntervalMs + 用真实会话在 headless Chrome 里做 UI 验证
+
+0.3.2 把 5 个入口合并进 QuickMenu 时,顺带把 companion 的常量/hook 定义(MOOD_CHEER、MOOD_REST、
+REST_DEFAULT_MS、pickOne、restIntervalMs)一起删掉了 → `useCompanion` 的 1 秒定时器在会话运行期间
+每秒抛 `ReferenceError: restIntervalMs is not defined`(控制台刷错误,不影响按钮渲染但会打断定时回调)。
+0.3.4 补回这些定义。
+
+另外:用户反馈 0.3.3 仍看不到按钮。做了一次**真实 UI 复现**:
+- 用 e2e-turn 的隔离 home(插件 0.3.3 tarball,DSH 0.3.0-rc.5),把**用户真实会话** `session-3380a1d9…`
+  拷进去 + 写 workspace.json(path 需用 realpath; createdAt/updatedAt 必须是 ISO 字符串,否则 workspace
+  注册表解析失败、session-controller 起不来),headless Chrome + CDP 点开 GUI:
+  - 输入框左侧出现「快捷 ▾」→ 0.3.2/0.3.3 的客户端 bundle 确实加载;
+  - 打开真实会话后:`chatNodes=136, userSlots=2, ourRow=2, rcBtn=9` → **用户消息下方的操作行渲染正常**
+    (2 条可见的用户消息:一条 5 按钮含「修改并重发」,一条 4 按钮);
+  - 新会话发一条消息:同样 `ourRow=1, rcBtn=5`。
+- 结论:0.3.3 的客户端代码在 0.3.0-rc.5 + 真实会话数据上是对的;用户端看不到极可能是**运行中 host 的
+  client bundle 缓存**:client-modules 的 bundle URL 带 `&rev=`,rev 来自文件 mtime/size,
+  发新包时若 host 未重建 graph,浏览器会继续用旧的 immutable 缓存(bundle 响应带
+  `max-age=31536000, immutable`)。**完全退出并重开 DSH**(或让 client-hmr 检测到文件变化后重建)才会换新 rev。
+- 0.3.4 同时加固 `analyzeUserMessage`:messageId 按 String 比较;location 缺失时用 turnOrder / completedTurnEnds 兜底。

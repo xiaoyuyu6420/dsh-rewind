@@ -403,15 +403,36 @@ window.__ModuleLoader__.load({
      */
     function analyzeUserMessage(chatSnap, messageId) {
       if (messageId === undefined || messageId === null) return null;
+      const want = String(messageId);
       const nodes = safeCompute([], () => [...chatSnap.nodes.values()]);
       for (const n of nodes) {
-        if (n === null || n === undefined || n.kind !== "user") continue;
-        if (n.data?.messageId !== messageId) continue;
+        if (n === null || n === undefined || (n.kind !== "user" && n.kind !== "steering")) continue;
+        const mid = n.data?.messageId ?? n.messageId;
+        if (mid === undefined || mid === null || String(mid) !== want) continue;
+        // 1) 节点 location 通常带 turn
         const location = n.location;
         if (location !== null && location !== undefined && (location.kind === "turn" || location.kind === "step")) {
           const tn = Number(location.turn?.turn);
           if (Number.isInteger(tn)) return analyzeTurn(chatSnap, tn, n.data?.seq);
         }
+        // 2) 兜底: 在 turnOrder 对应的 location 桶里找这个节点
+        const order = safeCompute([], () => chatSnap.timeline?.turnOrder);
+        if (Array.isArray(order)) {
+          for (const turn of order) {
+            const keys = safeCompute([], () => chatSnap.locations.getTurn(turn));
+            if (Array.isArray(keys) && keys.includes(n.key)) return analyzeTurn(chatSnap, Number(turn), n.data?.seq);
+          }
+        }
+        // 3) 最后兜底: 该消息的 seq 所在 turn
+        const seq = n.data?.seq;
+        if (typeof seq === "number") {
+          const ends = completedTurnEnds(chatSnap);
+          const turns = [...ends.keys()].sort((a, b) => a - b);
+          let picked;
+          for (const tn of turns) if ((ends.get(tn) ?? 0) >= seq) { picked = tn; break; }
+          if (picked !== undefined) return analyzeTurn(chatSnap, picked, seq);
+        }
+        return null;
       }
       return null;
     }
@@ -660,6 +681,18 @@ window.__ModuleLoader__.load({
     const REST_ENABLED_KEY = "dsh-rewind.restEnabled";
     function restEnabled() { return readStore(REST_ENABLED_KEY, true) !== false; }
     function setRestEnabled(on) { writeStore(REST_ENABLED_KEY, on); }
+
+    // ---- mood companion (rest reminder) ----
+    const MOOD_CHEER = ["mood.cheer1", "mood.cheer2", "mood.cheer3", "mood.cheer4"];
+    const MOOD_REST = ["mood.rest1", "mood.rest2"];
+    const REST_DEFAULT_MS = 45 * 60 * 1000;
+    const pickOne = (arr) => arr[Math.floor(Math.random() * arr.length)] ?? arr[0];
+    function restIntervalMs() {
+      const raw = safeCompute(null, () => localStorage.getItem("dsh-rewind.restIntervalMs"));
+      const v = Number(raw);
+      if (Number.isFinite(v) && v >= 60 * 1000) return v;
+      return REST_DEFAULT_MS;
+    }
 
     function useCompanion(ctx, sessionId, t) {
       const readRunning = () => safeCompute(false, () => ctx.sessions.list.getSnapshot().byId[sessionId]?.running === true);
