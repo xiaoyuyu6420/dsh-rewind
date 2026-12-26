@@ -165,3 +165,36 @@ REST_DEFAULT_MS、pickOne、restIntervalMs)一起删掉了 → `useCompanion` �
   发新包时若 host 未重建 graph,浏览器会继续用旧的 immutable 缓存(bundle 响应带
   `max-age=31536000, immutable`)。**完全退出并重开 DSH**(或让 client-hmr 检测到文件变化后重建)才会换新 rev。
 - 0.3.4 同时加固 `analyzeUserMessage`:messageId 按 String 比较;location 缺失时用 turnOrder / completedTurnEnds 兜底。
+
+
+## 12. 0.3.5:按用户反馈回到助手消息操作行(👍👎/用量)并修正节点查找
+
+用户先反馈「编辑按钮放用户发出那条消息那里更合适」→ 0.3.3 改挂 `user-actions`;
+随后又核对后觉得回退按钮**还是放在 👍👎/用量 那行比较好** → 0.3.5 改回 `assistant-actions`,
+并修掉 0.3.1 那次失败的真正原因。
+
+- 0.3.1 失败原因:assistant-step 节点**没有** `data.messageId`;TurnTail 传给
+  `assistant-actions` 的 owner `messageId` 来自 `closing.finalNode.messageId`
+  (`closing` = 有文本的 assistant-step 的 `data.finalNode`)。按 `data.messageId` 找节点恒找不到。
+- 0.3.5 的 `analyzeAssistantMessage`:匹配 `n.data.finalNode.messageId`(兼容 `data.messageId`),
+  turn 取 `n.data.turn` → 兜底 `location.turn.turn` → 再兜底 turnOrder 的 location 桶;
+  `closingSeq` 用 `n.data.finalNode.seq`。
+- 槽位:`conversation.chat.assistant-actions`(list/session,owner props `{ messageId }`),
+  由 `MessageIconActions` 以 `extraActions` 渲染;我们的外层容器 `display:inline-flex; order:999`
+  是 `.actions`(flex row,gap 8px) 的直接 flex 子项(`display:contents` 包装层不产生盒子),
+  实测排在用量/时间之后。
+- 守卫 C11:契约 key/kind/scope + `messageId: MessageId` + `renderSlot(...{messageId})` +
+  **`closing.finalNode.messageId` 来源** + `extraActions: assistantActions` 接缝。
+
+### GUI 实测(隔离 home + 真实渲染)
+
+用 headless Chrome + CDP 打开复制来的真实会话(隔离 DSH_HOME、本地假模型端点),
+在 GUI 里发一条消息等轮次结束后读 DOM:
+
+```
+assistantSlots=1, ourRow=1, rcBtn=5
+rowParentSlot=conversation.chat.assistant-actions
+rowTexts=回退到此|修改并重发|重新生成（保留文件）|复制本轮问答为 Markdown|收藏这条消息
+DOM 祖先链: DIV[order:999,flex] -> DIV[display:contents] -> DIV[data-slot=conversation.chat.assistant-actions] -> DIV.ZITbJG_actions[flex,row,gap:8px] -> DIV.tii1Sq_root
+console errors = 0
+```

@@ -109,6 +109,7 @@ git tag v0.2.0 && git push origin v0.2.0   # 打 tag 让流水线留痕(幂等,�
 | 0.3.1 | 2026-12-24 | UI 调整:操作行从 `conversation.chat.turnTail` 另一行并入官方消息操作行 `conversation.chat.assistant-actions`(复制/👍👎/用量同一行,`order:999` 排最末);新增 `analyzeMessage(messageId)`;守卫 C11 改盯 assistant-actions。见 [compat-030.md](./compat-030.md) §8 | ⛔ 同上 |
 | 0.3.3 | 2026-12-25 | 修:0.3.1 的 assistant-actions 挂点不渲染(消息 id 在 data.finalNode.messageId);按用户反馈改挂**用户消息**操作行 `conversation.chat.user-actions`(时间/复制同一行)。见 [compat-030.md](./compat-030.md) §10 | ⛔ 同上 |
 | 0.3.4 | 2026-12-26 | 修 0.3.2 引入的 `ReferenceError: restIntervalMs is not defined`(QuickMenu 常量丢失,运行中每秒报错);加固 `analyzeUserMessage` 的 messageId/turn 查找。用真实会话拷贝 + headless Chrome 验证 `conversation.chat.user-actions` 渲染正常(2 行 9 按钮)。见 [compat-030.md](./compat-030.md) §11 | ⛔ 同上 |
+| 0.3.5 | 2026-12-26 | 按用户反馈把操作行改回**助手消息操作行** `conversation.chat.assistant-actions`(👍👎/用量/时间同一行,`order:999` 排最后),并修掉 0.3.1 的根因:assistant-step 的 messageId 在 `data.finalNode.messageId`;GUI(CDP 实测)确认 `assistantSlots=1, ourRow=1, rcBtn=5`,0 console error。见 [compat-030.md](./compat-030.md) §12 | ⛔ 同上 |
 
 0.2.2-rc.5 的验证方式:**不重启宿主**,直接从更新器缓存
 (`~/Library/Caches/@deepseek-aidsh-desktop-updater/pending/deepseek-harness-0.2.2-rc.5-mac-arm64.zip`)

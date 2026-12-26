@@ -12,7 +12,7 @@
 
 ## 功能
 
-> 0.3.2 起,操作行挂在**你发出的那条消息**的官方操作行上(宿主槽 `conversation.chat.user-actions`,和该条的时间/复制同一行、排在其后)。
+> 0.3.5 起,操作行并进官方**助手消息操作行**(宿主槽 `conversation.chat.assistant-actions`,和 👍👎/用量/时间同一行、排在最后)。
 
 ### 每轮问答下方的操作行
 
@@ -123,7 +123,7 @@ Host 配置：`~/.dsh/storages/dsh-rewind/config.json`
   重要工作区建议先提交/备份，或临时把 `enabled` 设为 `false`。
 - 大于 `blobSizeCap`（默认 1MB）的文件只记录指纹不存内容，还原时会跳过并在结果里计入 `skipped`。
 - 当会话工作区是 `$DSH_HOME` 的祖先（例如整个 home 目录）时**不跟踪**，避免把 `~/.dsh`（含凭据）纳入快照。
-- 操作行挂在**用户消息**的官方操作行里（`conversation.chat.user-actions` 槽，与该条的时间/复制同一行，排最末），消息发出后就出现。
+- 操作行并进官方**助手消息操作行**（`conversation.chat.assistant-actions` 槽，与 👍👎/用量/时间同一行，`order:999` 排在最后），**本轮结束后**出现；进行中的轮次没有。
 - 输入历史/收藏存在浏览器本地并按会话保存；回退/分叉后轮次号会重排，旧收藏可能指向别的轮。
 - 冷会话（宿主重启后）还原依赖 session 持久化日志，需插件在会话存活期间已建立检查点。
 - 只作用于 **web / desktop** profile：插件 inject 了 `webServer` 与 `connection`（还原走 HTTP 接口），
