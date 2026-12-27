@@ -208,10 +208,26 @@ window.__ModuleLoader__.load({
       for (let attempt = 0; attempt < 40; attempt += 1) {
         const scope = safeCompute(undefined, () => ctx.sessions.scope(sessionId));
         const ok = safeCompute(false, () => {
-          conversation.input.for(scope).setDraft(text);
+          const input = conversation.input.for(scope);
+          input.setDraft(text);
+          safeCompute(false, () => { input.focus(); return true; });
           return true;
         });
-        if (ok) return true;
+        if (ok) {
+          // 编辑器可能还没挂载:再补几次 focus(每次都重取 scope;失败无妨)。
+          void (async () => {
+            for (let i = 0; i < 12; i += 1) {
+              await sleep(80);
+              let done = false;
+              try {
+                const s = ctx.sessions.scope(sessionId);
+                if (s !== undefined) { conversation.input.for(s).focus(); done = true; }
+              } catch {}
+              if (done) return;
+            }
+          })();
+          return true;
+        }
         await sleep(50);
       }
       return false;
@@ -451,22 +467,21 @@ window.__ModuleLoader__.load({
     }
 
     // ---- icons ----
-    const svgProps = { width: 13, height: 13, viewBox: "0 0 16 16", fill: "none", stroke: "currentColor", strokeWidth: 1.6, strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": true };
+    // 操作行图标与官方 👍👎/复制 同一套:优先用 @deepseek-ai/dsh-client-ui-primitives 的
+    // 线性图标组件(16px),拿不到再退回同尺寸同线宽(1.5)的本地 SVG。
+    let uiPrimitives = null;
+    try { uiPrimitives = require("@deepseek-ai/dsh-client-ui-primitives/client"); } catch { uiPrimitives = null; }
+    const svgProps = { width: 16, height: 16, viewBox: "0 0 16 16", fill: "none", stroke: "currentColor", strokeWidth: 1.5, strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": true };
     const UndoIcon = () => h("svg", svgProps, h("path", { d: "M4.2 6.5h5.3a3.5 3.5 0 0 1 0 7H5.5" }), h("path", { d: "M6.8 3.6 3.6 6.5l3.2 2.9" }));
-    const EditIcon = () => h("svg", { ...svgProps, strokeWidth: 1.5 }, h("path", { d: "M11.2 2.8 13.2 4.8 5.4 12.6l-3 .9.9-3z" }), h("path", { d: "m10.2 3.8 2 2" }));
-    const RegenerateIcon = () => h("svg", svgProps, h("path", { d: "M13 8a5 5 0 1 1-1.5-3.5" }), h("path", { d: "M13 2v3h-3" }));
-    const CopyIcon = () => h("svg", svgProps, h("rect", { x: 5, y: 5, width: 8, height: 8, rx: 1 }), h("path", { d: "M3 11V4a1 1 0 0 1 1-1h7" }));
+    const EditIcon = (uiPrimitives && uiPrimitives.IconEditOutlineRegular) || (() => h("svg", svgProps, h("path", { d: "M11.2 2.8 13.2 4.8 5.4 12.6l-3 .9.9-3z" }), h("path", { d: "m10.2 3.8 2 2" })));
+    const RegenerateIcon = (uiPrimitives && uiPrimitives.IconRefreshOutlineRegular) || (() => h("svg", svgProps, h("path", { d: "M13 8a5 5 0 1 1-1.5-3.5" }), h("path", { d: "M13 2v3h-3" })));
+    const CopyIcon = (uiPrimitives && uiPrimitives.IconCopyOutlineRegular) || (() => h("svg", svgProps, h("rect", { x: 5, y: 5, width: 8, height: 8, rx: 1 }), h("path", { d: "M3 11V4a1 1 0 0 1 1-1h7" })));
     const StarIcon = ({ filled }) => h("svg", { ...svgProps, fill: filled ? "currentColor" : "none" }, h("path", { d: "M8 2l1.8 3.6 4 .6-2.9 2.8.7 4L8 11.2 4.4 13l.7-4L2.2 6.2l4-.6z" }));
     const ContinueIcon = () => h("svg", { ...svgProps, fill: "currentColor", stroke: "none" }, h("path", { d: "M5 3l8 5-8 5z" }));
     const HistoryIcon = () => h("svg", svgProps, h("path", { d: "M3 12a9 9 0 1 1 1.5-6.5" }), h("path", { d: "M3 3v4h4" }), h("path", { d: "M8 5v4l3 2" }));
     const PhraseIcon = () => h("svg", { ...svgProps, strokeWidth: 1.5 }, h("path", { d: "M3 5h10M5 3h6l2 2v9H5z" }), h("path", { d: "M6 9h4M6 11h2" }));
 
-    const iconButtonStyle = {
-      display: "inline-flex", alignItems: "center", justifyContent: "center",
-      width: 22, height: 22, padding: 0, border: "none", borderRadius: "50%",
-      background: "transparent", color: "var(--dsw-alias-label-tertiary, inherit)",
-      opacity: 0.55, cursor: "pointer"
-    };
+    const textButtonStyle = { border: "none", background: "transparent", cursor: "pointer", color: "var(--dsw-alias-label-secondary, inherit)", padding: "0 6px", height: 22, borderRadius: 6, fontSize: 12 };
 
     /**
      * Last line of defence: if anything below throws during render, unmount the
@@ -581,9 +596,10 @@ window.__ModuleLoader__.load({
       };
       const onEdit = () => {
         if (busy || !canEdit) return;
-        if (!confirming) { setConfirming(true); return; }
+        // 单击 ✎ = 立刻回到可编辑状态:分叉到这条提问之前 + 把原问题填回输入框,并让输入框获得焦点。
+        // 不弹确认条(之前要再点一次「确认」,用户以为没反应),也不还原工作区文件(编辑文案不该动文件)。
         setConfirming(false);
-        void doRollback(restoreFiles, info.userText);
+        void doRollback(false, info.userText);
       };
       const onRegenerate = async () => {
         if (busy) return;
@@ -621,23 +637,23 @@ window.__ModuleLoader__.load({
 
       return h("div",
         { style: { display: "inline-flex", flexDirection: "column", gap: 4, margin: "0 0 0 4px", alignItems: "flex-end", order: 999 }, "data-dsh-rewind-actions": `t${info.turn}` },
-        h("div", { style: { display: "flex", alignItems: "center", gap: 2, height: 22 } },
+        h("div", { style: { display: "flex", alignItems: "center", gap: 8, height: 28 } },
           h("button", {
             type: "button", className: "rc-icon-btn", disabled: busy,
-            style: confirming ? { ...iconButtonStyle, color: "#fff", background: "#d9534f", opacity: 1 } : iconButtonStyle,
-            title: confirming ? t("rollbackConfirm") : t("rollback"), onClick: onRollback
+            style: confirming ? { color: "#fff", background: "#d9534f" } : undefined,
+            title: confirming ? t("rollbackConfirm") : t("rollback"), "aria-label": confirming ? t("rollbackConfirm") : t("rollback"), onClick: onRollback
           }, h(UndoIcon)),
-          canEdit ? h("button", { type: "button", className: "rc-icon-btn", disabled: busy, style: iconButtonStyle, title: t("edit"), onClick: onEdit }, h(EditIcon)) : null,
-          h("button", { type: "button", className: "rc-icon-btn", disabled: busy, style: iconButtonStyle, title: t("regenerate"), onClick: () => void onRegenerate() }, h(RegenerateIcon)),
-          h("button", { type: "button", className: "rc-icon-btn", style: iconButtonStyle, title: t("copyMarkdown"), onClick: () => void onCopy() }, h(CopyIcon)),
-          h("button", { type: "button", className: "rc-icon-btn", style: { ...iconButtonStyle, opacity: starred ? 1 : 0.55 }, title: starred ? t("starRemove") : t("star"), onClick: onStar }, h(StarIcon, { filled: starred }))
+          canEdit ? h("button", { type: "button", className: "rc-icon-btn", disabled: busy, title: t("edit"), "aria-label": t("edit"), onClick: onEdit }, h(EditIcon)) : null,
+          h("button", { type: "button", className: "rc-icon-btn", disabled: busy, title: t("regenerate"), "aria-label": t("regenerate"), onClick: () => void onRegenerate() }, h(RegenerateIcon)),
+          h("button", { type: "button", className: "rc-icon-btn", title: t("copyMarkdown"), "aria-label": t("copyMarkdown"), onClick: () => void onCopy() }, h(CopyIcon)),
+          h("button", { type: "button", className: "rc-icon-btn", style: starred ? { color: "var(--dsw-alias-label-secondary)" } : undefined, title: starred ? t("starRemove") : t("star"), "aria-label": starred ? t("starRemove") : t("star"), onClick: onStar }, h(StarIcon, { filled: starred }))
         ),
         confirming ? h("div", { style: { ...chip, padding: "4px 8px", border: "1px solid var(--dsw-alias-border-l1, #333)", borderRadius: "8px", background: "var(--dsw-alias-interactive-bg-hover, rgba(0,0,0,.04))" } },
           h("label", { style: chip },
             h("input", { type: "checkbox", checked: restoreFiles, onChange: (e) => setRestoreFiles(e.target.checked) }),
             t("restoreFiles")),
-          h("button", { type: "button", style: { ...iconButtonStyle, width: "auto", padding: "0 6px", borderRadius: "6px", opacity: 1 }, onClick: () => { setConfirming(false); void doRollback(restoreFiles, canEdit ? info.userText : undefined); } }, t("confirm")),
-          h("button", { type: "button", style: { ...iconButtonStyle, width: "auto", padding: "0 6px", borderRadius: "6px", opacity: 1 }, onClick: () => setConfirming(false) }, t("cancel"))
+          h("button", { type: "button", style: textButtonStyle, onClick: () => { setConfirming(false); void doRollback(restoreFiles, canEdit ? info.userText : undefined); } }, t("confirm")),
+          h("button", { type: "button", style: textButtonStyle, onClick: () => setConfirming(false) }, t("cancel"))
         ) : null,
         busy ? h("div", { style: chip }, t("rollbackBusy")) : null,
         note !== null ? h("div", { style: { ...chip, color: note.tone === "error" ? "#d9534f" : undefined } }, note.text) : null
@@ -829,10 +845,11 @@ window.__ModuleLoader__.load({
         ctx.effect(() => {
           const style = document.createElement("style");
           style.textContent = [
-            ".rc-icon-btn{transition:background .15s ease,opacity .15s ease,color .15s ease}",
-            ".rc-icon-btn:hover{background:color-mix(in srgb, currentColor 14%, transparent);opacity:1}",
-            ".rc-icon-btn:active{transform:scale(.92)}",
-            ".rc-icon-btn:disabled{opacity:.3;cursor:default}"
+            /* 与官方 MessageIconActions .action 同款:28px 方形、6px 圆角、16px 图标、tertiary 色 */
+            ".rc-icon-btn{width:28px;height:28px;padding:6px;border:none;border-radius:var(--dsw-radius-sm,6px);background:transparent;color:var(--dsw-alias-label-tertiary,inherit);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;transition:background .15s ease,color .15s ease}",
+            ".rc-icon-btn svg{width:16px;height:16px;flex:none}",
+            ".rc-icon-btn:hover{background:var(--dsw-alias-interactive-bg-hover,rgba(0,0,0,.06));color:var(--dsw-alias-label-secondary,inherit)}",
+            ".rc-icon-btn:disabled{opacity:.4;cursor:default}"
           ].join("");
           document.head.appendChild(style);
           return () => style.remove();

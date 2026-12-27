@@ -198,3 +198,27 @@ rowTexts=回退到此|修改并重发|重新生成（保留文件）|复制本�
 DOM 祖先链: DIV[order:999,flex] -> DIV[display:contents] -> DIV[data-slot=conversation.chat.assistant-actions] -> DIV.ZITbJG_actions[flex,row,gap:8px] -> DIV.tii1Sq_root
 console errors = 0
 ```
+
+
+## 13. 0.3.6:编辑一键直达 + 图标换成官方同款(用户反馈)
+
+**编辑**:用户反馈「点了修改并重发,没看到输入框可编辑的地方」——旧流程点 ✎ 只弹一个内联确认条
+(勾选框+确认/取消),要再点一次「确认」才执行,很容易以为没反应。
+
+- `onEdit` 改成立即执行:单击 ✎ → `doRollback(false, userText)` → 分叉、`openSession(child)`、
+  `setDraftOn(child, 原问题)`;**不再二次确认**;**不还原工作区文件**(编辑文案不该动文件);
+- `setDraftOn` 在 `setDraft` 后调用 `SessionInput.focus()`(0.3.0 facade 提供),并在编辑器
+  尚未挂载时后台补试 12 次(每 80ms);编辑后 `document.activeElement` 实测是 contenteditable 输入框;
+- GUI 实测:点 ✎ → 直接切到新会话,composer=`hello-ui-test-2`,焦点在输入框,再打字得到
+  `hello-ui-test-2-EDITED`,0 console error。
+
+**图标风格**:我们原来的 13px 手绘 SVG + 22px 圆形 55% 透明按钮,和官方 👍👎/用量 那行不搭。
+
+- 改用官方 `@deepseek-ai/dsh-client-ui-primitives/client` 的图标组件(经 `require` 取):
+  `IconEditOutlineRegular` / `IconRefreshOutlineRegular` / `IconCopyOutlineRegular`;
+  (回退↶ 与 ⭐ 官方没有对应图标,保留本地 SVG,但改为 16px / stroke 1.5 / 同一 viewBox)
+- 按钮 CSS 对齐官方 `.ZITbJG_action`:28×28、padding 6、`border-radius: var(--dsw-radius-sm)`、
+  `color: var(--dsw-alias-label-tertiary)`、hover `--dsw-alias-interactive-bg-hover` + label-secondary、
+  svg 16px、gap 8px、disabled opacity .4;
+- 实测 computed:`28px×28px`, r=8px, color rgb(173,178,184), padding 6px; svg 16px;
+  官方三个图标带 `data-icon="dsw-icon-*-outline-regular"`(via `<use>`)。
