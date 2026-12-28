@@ -222,3 +222,19 @@ console errors = 0
   svg 16px、gap 8px、disabled opacity .4;
 - 实测 computed:`28px×28px`, r=8px, color rgb(173,178,184), padding 6px; svg 16px;
   官方三个图标带 `data-icon="dsw-icon-*-outline-regular"`(via `<use>`)。
+
+## 13. 0.3.7:编辑流程改回「先改文字,再选要不要回退」
+
+用户反馈:0.3.6 的 ✎ 单击就立刻分叉回退(把原问题塞回输入框)——"而不是先修改文字再选择要不要回退"。
+
+改为:点 ✎ 先打开**编辑框**(textarea 预填原问题,自动聚焦,可改;Esc 关闭),
+下面一个勾选框 **「回退到这条提问之前(不勾选＝直接发送)」**(默认勾)和 取消 / 确认:
+
+- 勾选 → `doRollback(false, editedText)`:`cutBefore` 分叉新会话 + 把**改后**的文字填进新会话输入框(聚焦,回车发送);
+- 不勾选 → `sendText(ctx, sessionId, editedText)`:不回退,把修改后的文字作为新消息发送到当前会话;
+- 编辑框在文字为空时禁用确认。
+
+GUI 实测(隔离 home + 假模型 + headless Chrome/CDP):
+新建会话发「测试编辑 edit-flow-037」→ 轮次结束 `rows=1, editBtn=true` → 点 ✎ →
+`textarea=true, value=原文本, checkbox=true`(没有回退)→ 改成「改后的提问 edit-037-done」→ 点确认 →
+textarea 消失、composer=`改后的提问 edit-037-done`;console errors=0。
