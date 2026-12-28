@@ -34,6 +34,10 @@ window.__ModuleLoader__.load({
       restoreFiles: "同时还原工作区文件",
       forkFailed: "创建子会话失败",
       edit: "修改并重发",
+      editPlaceholder: "修改这条提问…",
+      editRollback: "回退到这条提问之前（不勾选＝直接发送）",
+      editConfirm: "确认",
+      sendFailed: "发送失败",
       editBusy: "处理中…",
       regenerate: "重新生成（保留文件）",
       regenerateFailed: "重新生成失败",
@@ -83,6 +87,10 @@ window.__ModuleLoader__.load({
       restoreFiles: "Also restore workspace files",
       forkFailed: "Failed to create the forked session",
       edit: "Edit & resend",
+      editPlaceholder: "Edit this question…",
+      editRollback: "Roll back to before this question (unchecked = send as-is)",
+      editConfirm: "Confirm",
+      sendFailed: "Send failed",
       editBusy: "Working…",
       regenerate: "Regenerate (keep files)",
       regenerateFailed: "Regenerate failed",
@@ -540,6 +548,9 @@ window.__ModuleLoader__.load({
         return `## Q\n${q.userText}\n\n## A\n${assistantTextOfTurn(snap, q.turn)}`;
       });
       const [confirming, setConfirming] = useState(false);
+      const [editing, setEditing] = useState(false);
+      const [editText, setEditText] = useState("");
+      const [editRollback, setEditRollback] = useState(true);
       const [restoreFiles, setRestoreFiles] = useState(true);
       const [busy, setBusy] = useState(false);
       const [note, setNote] = useState(null);
@@ -596,10 +607,28 @@ window.__ModuleLoader__.load({
       };
       const onEdit = () => {
         if (busy || !canEdit) return;
-        // 单击 ✎ = 立刻回到可编辑状态:分叉到这条提问之前 + 把原问题填回输入框,并让输入框获得焦点。
-        // 不弹确认条(之前要再点一次「确认」,用户以为没反应),也不还原工作区文件(编辑文案不该动文件)。
+        // 点 ✎ 只打开编辑框(预填原文,可改),不立刻回退;改完文字后再选要不要回退。
         setConfirming(false);
-        void doRollback(false, info.userText);
+        setEditText(info.userText);
+        setEditRollback(true);
+        setEditing(true);
+      };
+      const cancelEdit = () => { setEditing(false); };
+      const confirmEdit = async () => {
+        const text = editText.trim();
+        if (text === "" || busy) return;
+        setEditing(false);
+        if (editRollback) {
+          // 勾选「回退到这条提问之前」:分叉新会话,并把改好的文字填进新会话输入框(聚焦,可直接回车发送)
+          await doRollback(false, text);
+        } else {
+          // 不勾选:不回退,把修改后的文字作为一条新消息发送到当前会话
+          setBusy(true);
+          setNote(null);
+          const sent = await runGuarded(() => sendText(ctx, sessionId, text));
+          setBusy(false);
+          if (!sent.ok || sent.value !== true) show(t("errorPrefix") + t("sendFailed"), "error");
+        }
       };
       const onRegenerate = async () => {
         if (busy) return;
@@ -648,6 +677,19 @@ window.__ModuleLoader__.load({
           h("button", { type: "button", className: "rc-icon-btn", title: t("copyMarkdown"), "aria-label": t("copyMarkdown"), onClick: () => void onCopy() }, h(CopyIcon)),
           h("button", { type: "button", className: "rc-icon-btn", style: starred ? { color: "var(--dsw-alias-label-secondary)" } : undefined, title: starred ? t("starRemove") : t("star"), "aria-label": starred ? t("starRemove") : t("star"), onClick: onStar }, h(StarIcon, { filled: starred }))
         ),
+        editing ? h("div", { style: { ...chip, flexDirection: "column", alignItems: "stretch", gap: 6, padding: "6px 8px", border: "1px solid var(--dsw-alias-border-l1, #333)", borderRadius: "8px", background: "var(--dsw-alias-interactive-bg-hover, rgba(0,0,0,.04))", width: 380, maxWidth: "70vw" } },
+          h("textarea", {
+            value: editText, onChange: (e) => setEditText(e.target.value), rows: 3, autoFocus: true, placeholder: t("editPlaceholder"),
+            style: { width: "100%", boxSizing: "border-box", resize: "vertical", fontSize: 13, lineHeight: 1.5, padding: 6, borderRadius: 6, border: "1px solid var(--dsw-alias-border-l1, #333)", background: "transparent", color: "inherit", fontFamily: "inherit" },
+            onKeyDown: (e) => { if (e.key === "Escape") cancelEdit(); }
+          }),
+          h("label", { style: { ...chip, cursor: "pointer" } },
+            h("input", { type: "checkbox", checked: editRollback, onChange: (e) => setEditRollback(e.target.checked) }),
+            t("editRollback")),
+          h("div", { style: { display: "flex", justifyContent: "flex-end", gap: 6 } },
+            h("button", { type: "button", style: textButtonStyle, onClick: cancelEdit }, t("cancel")),
+            h("button", { type: "button", style: textButtonStyle, disabled: busy || editText.trim() === "", onClick: () => void confirmEdit() }, t("editConfirm")))
+        ) : null,
         confirming ? h("div", { style: { ...chip, padding: "4px 8px", border: "1px solid var(--dsw-alias-border-l1, #333)", borderRadius: "8px", background: "var(--dsw-alias-interactive-bg-hover, rgba(0,0,0,.04))" } },
           h("label", { style: chip },
             h("input", { type: "checkbox", checked: restoreFiles, onChange: (e) => setRestoreFiles(e.target.checked) }),

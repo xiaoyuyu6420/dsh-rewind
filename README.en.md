@@ -29,7 +29,7 @@ removed, restore degrades to the baseline snapshot (feature loss, no crash).
 | Control | Effect |
 |---|---|
 | ↶ Roll back here | Forks a new session from before this question, discarding it and everything after; confirms first, with an "also restore workspace files" checkbox (on by default) |
-| ✎ Edit & resend | Last question only: rewind + load the original text back into the composer for editing |
+| ✎ Edit & resend | Last question only: opens an edit box first; then choose "roll back to before this question (fork)" or "send the edited text without rollback" |
 | 🔁 Regenerate | Fork from before this question and re-ask it verbatim (keeps files, no restore) |
 | 📋 Copy Markdown | Copy this turn's question + answer as Markdown |
 | ⭐ Star | Star/unstar a message; jump back to it from the composer |
