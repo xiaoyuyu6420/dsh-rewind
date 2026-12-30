@@ -50,17 +50,17 @@
 
 ## 安装
 
-npm 上还没有这个包，发布凭据的事见 [docs/RELEASE.md](docs/RELEASE.md)。目前从 GitHub 或 GitHub Release 里打包好的 `.tgz` 装，下载地址在 [Releases](https://github.com/xiaoyuyu6420/dsh-rewind/releases)（v0.3.8 起有 `dsh-rewind-0.3.8.tgz`）。
+npm 上还没有这个包，发布凭据的事见 [docs/RELEASE.md](docs/RELEASE.md)。目前从 GitHub 或 GitHub Release 里打包好的 `.tgz` 装，下载地址在 [Releases](https://github.com/xiaoyuyu6420/dsh-rewind/releases)（v0.3.8 起有 `dsh-rewind-0.3.9.tgz`）。
 
 ### 桌面端：插件管理器
 
-DSH Desktop 的「设置 → 插件 → 添加插件」里填 GitHub 地址 `https://github.com/xiaoyuyu6420/dsh-rewind`，或者填下载好的 `dsh-rewind-0.3.8.tgz` 的本地路径。装完把 DeepSeek Harness 完全退出再打开。
+DSH Desktop 的「设置 → 插件 → 添加插件」里填 GitHub 地址 `https://github.com/xiaoyuyu6420/dsh-rewind`，或者填下载好的 `dsh-rewind-0.3.9.tgz` 的本地路径。装完把 DeepSeek Harness 完全退出再打开。
 
 ### 命令行 / web profile
 
 ```bash
 dsh plugin --profile web add github:xiaoyuyu6420/dsh-rewind                  # 跟随 main
-dsh plugin --profile web add /abs/path/dsh-rewind-0.3.8.tgz                   # 固定版本
+dsh plugin --profile web add /abs/path/dsh-rewind-0.3.9.tgz                   # 固定版本
 # npm 发布后：dsh plugin --profile web add @xiaoyuyu6420/dsh-rewind
 ```
 

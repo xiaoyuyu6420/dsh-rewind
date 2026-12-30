@@ -50,17 +50,17 @@ Since 0.3.5 the button row is part of the official assistant action row (host sl
 
 ## Install
 
-The package is not on npm yet; see [docs/RELEASE.md](docs/RELEASE.md) for why. For now install from GitHub or from the prebuilt `.tgz` attached to a GitHub Release on the [Releases](https://github.com/xiaoyuyu6420/dsh-rewind/releases) page (`dsh-rewind-0.3.8.tgz` from v0.3.8 on).
+The package is not on npm yet; see [docs/RELEASE.md](docs/RELEASE.md) for why. For now install from GitHub or from the prebuilt `.tgz` attached to a GitHub Release on the [Releases](https://github.com/xiaoyuyu6420/dsh-rewind/releases) page (`dsh-rewind-0.3.9.tgz` from v0.3.8 on).
 
 ### Desktop: plugin manager
 
-In DSH Desktop, open Settings → Plugins → Add plugin and enter the GitHub URL `https://github.com/xiaoyuyu6420/dsh-rewind`, or the local path of the downloaded `dsh-rewind-0.3.8.tgz`. Fully quit and restart DeepSeek Harness afterwards.
+In DSH Desktop, open Settings → Plugins → Add plugin and enter the GitHub URL `https://github.com/xiaoyuyu6420/dsh-rewind`, or the local path of the downloaded `dsh-rewind-0.3.9.tgz`. Fully quit and restart DeepSeek Harness afterwards.
 
 ### Command line / web profile
 
 ```bash
 dsh plugin --profile web add github:xiaoyuyu6420/dsh-rewind                  # tracks main
-dsh plugin --profile web add /abs/path/dsh-rewind-0.3.8.tgz                   # pinned version
+dsh plugin --profile web add /abs/path/dsh-rewind-0.3.9.tgz                   # pinned version
 # once it is on npm: dsh plugin --profile web add @xiaoyuyu6420/dsh-rewind
 ```
 
