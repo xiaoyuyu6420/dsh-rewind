@@ -13,6 +13,9 @@ jobs:
   publish:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    # job 级 env:step 级 env 在 `if:` 里是读不到的(原先写在 step 上,导致永远 skipped)。
+    env:
+      NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
     steps:
       - uses: actions/checkout@v4
 
@@ -36,8 +39,6 @@ jobs:
       # 未配置 NPM_TOKEN(例如 npm 凭据待恢复)时同样优雅跳过,见 docs/RELEASE.md。
       - name: Publish to npm
         if: env.NODE_AUTH_TOKEN != ''
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: |
           name=$(node -p "require('./package.json').name")
           version=$(node -p "require('./package.json').version")
@@ -49,7 +50,5 @@ jobs:
 
       - name: npm publish skipped (no NPM_TOKEN)
         if: env.NODE_AUTH_TOKEN == ''
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: |
           echo "::warning::NPM_TOKEN 未配置,npm 发布已跳过。恢复凭据后见 docs/RELEASE.md §3。"

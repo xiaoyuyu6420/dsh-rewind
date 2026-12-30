@@ -181,6 +181,19 @@ class CheckpointStore {
     this.turnsLoaded = false;
     this.turns = new Map();
     this.totalBlobBytes = 0;
+    this.blobBytesLoaded = false;
+  }
+  /** Seed the blob byte budget from what is already on disk (a fresh store instance — e.g. after session dispose — must not start from zero and overrun the cap). */
+  async loadBlobBytes() {
+    if (this.blobBytesLoaded) return;
+    this.blobBytesLoaded = true;
+    let total = 0;
+    try {
+      for (const name of await readdir(this.blobsDir())) {
+        try { total += (await stat(this.blobPath(name))).size; } catch {}
+      }
+    } catch {}
+    this.totalBlobBytes = total;
   }
   baselinePath() { return join(this.dir, "baseline.json"); }
   turnPath(turn) { return join(this.dir, `turn-${turn}.json`); }
@@ -189,6 +202,7 @@ class CheckpointStore {
   async hasBlob(sha) { try { await stat(this.blobPath(sha)); return true; } catch { return false; } }
   async saveBlob(sha, sourcePath, size) {
     if (size > this.options.blobSizeCap) return false;
+    await this.loadBlobBytes();
     if (this.totalBlobBytes + size > this.options.maxTotalBlobBytes) {
       this.options.logger.warn?.(`[dsh-rewind] blob storage over limit (${this.options.maxTotalBlobBytes} bytes), skipped ${sha}`);
       return false;

@@ -9,9 +9,9 @@
 
 DSH Desktop:**设置 → 插件 → 添加插件**,输入以下任一种:
 
-- npm 包名:`@xiaoyuyu6420/dsh-rewind`
 - GitHub 地址:`https://github.com/xiaoyuyu6420/dsh-rewind`
-- 本地 tarball 绝对路径(例如 `/path/to/xiaoyuyu6420-dsh-rewind-0.2.0.tgz`)
+- 本地 tarball 绝对路径:从 [Releases](https://github.com/xiaoyuyu6420/dsh-rewind/releases) 下载 `dsh-rewind-0.3.8.tgz` 后填其绝对路径
+- npm 包名:`@xiaoyuyu6420/dsh-rewind`(**npm 尚未发布**,见 [RELEASE.md](RELEASE.md);发布后才可用)
 
 > 桌面端的 profile 归**应用的插件管理器**所有;应用运行期间不要用命令行改它
 > (宿主持锁,命令会报 `timed out waiting for the writer lock`)。
@@ -19,18 +19,21 @@ DSH Desktop:**设置 → 插件 → 添加插件**,输入以下任一种:
 ### 方式 B:命令行(Web / 其它 profile)
 
 ```sh
-# 从 npm
-dsh plugin --profile web add @xiaoyuyu6420/dsh-rewind
-
-# 或从 GitHub(跟随 main)
+# 从 GitHub(跟随 main)
 dsh plugin --profile web add github:xiaoyuyu6420/dsh-rewind
+
+# 或从 GitHub Release 的预构建 tarball(固定版本,不跟随 main)
+dsh plugin --profile web add https://github.com/xiaoyuyu6420/dsh-rewind/releases/download/v0.3.8/dsh-rewind-0.3.8.tgz
+
+# npm 发布后:
+# dsh plugin --profile web add @xiaoyuyu6420/dsh-rewind
 ```
 
 本仓库自带的 `install.sh` 把上面几种方式包一层,并自动定位 Desktop 内置 CLI:
 
 ```sh
-./install.sh                 # 默认 desktop profile,从 npm 安装
-./install.sh --github        # 从 GitHub 安装
+./install.sh                 # 默认 desktop profile,从 GitHub 安装
+./install.sh --npm           # 从 npm 安装(npm 发布后可用)
 ./install.sh --link          # 开发态:link 本目录,改完源码重启即生效
 ./install.sh --tarball FILE   # 从本地 .tgz 安装
 ./install.sh --uninstall     # 卸载
@@ -43,11 +46,15 @@ DSH_CLI=/path/to/dsh ./install.sh
 ### 方式 C:离线 / 单文件(换机、内网)
 
 ```sh
-npm pack                     # 在仓库根目录生成 xiaoyuyu6420-dsh-rewind-0.2.0.tgz
-dsh plugin --profile web add /path/to/xiaoyuyu6420-dsh-rewind-0.2.0.tgz
+# 直接下载 GitHub Release 的资产:dsh-rewind-0.3.8.tgz
+dsh plugin --profile web add /path/to/dsh-rewind-0.3.8.tgz
+
+# 或者自己从源码打包(npm pack 生成 xiaoyuyu6420-dsh-rewind-0.3.8.tgz)
+npm pack
+dsh plugin --profile web add /path/to/xiaoyuyu6420-dsh-rewind-0.3.8.tgz
 ```
 
-tarball 内已含 `index.js`、`client.js`、`cordis.patch.yml`、`locale/`、`icon.svg`,
+tarball 内已含 `index.js`、`client.js`、`cordis.patch.yml`、`locale/`、`icon.svg`、`docs/INSTALL.md`、`README*.md`、`LICENSE`,
 目标机器不需要构建,也不联网。
 
 > `headless` profile 不适用本插件:插件 inject 了 `webServer` 与 `connection`
@@ -106,10 +113,10 @@ tarball 内已含 `index.js`、`client.js`、`cordis.patch.yml`、`locale/`、`i
 ## 4. 升级与卸载
 
 ```sh
-# 升级(npm 渠道)
-dsh plugin --profile web update @xiaoyuyu6420/dsh-rewind
-# 或重新 add 最新版
-dsh plugin --profile web add @xiaoyuyu6420/dsh-rewind
+# 升级(GitHub 渠道;npm 发布后把 github:... 换成 @xiaoyuyu6420/dsh-rewind)
+dsh plugin --profile web add github:xiaoyuyu6420/dsh-rewind
+# 或指定版本的 Release tarball
+dsh plugin --profile web add https://github.com/xiaoyuyu6420/dsh-rewind/releases/download/v0.3.8/dsh-rewind-0.3.8.tgz
 
 # 卸载
 dsh plugin --profile web remove @xiaoyuyu6420/dsh-rewind

@@ -1,6 +1,7 @@
 # 发版渠道与当前状态(dsh-rewind)
 
-对照 dsh-backup 的发版形态整理。**npm 渠道当前被凭据卡住**,其余渠道已上线。
+对照 dsh-backup 的发版形态整理。**npm 渠道当前被凭据卡住**(见 §2);
+**GitHub 仓库 / GitHub Release 预构建 tarball / 插件市场收录**渠道已可用(§9 为 0.3.8 状态)。
 
 ## 1. 渠道一览
 
@@ -8,10 +9,11 @@
 |---|---|---|
 | **GitHub 仓库** | ✅ 已上线 | `https://github.com/xiaoyuyu6420/dsh-rewind`(public,main 已推,CI 绿) |
 | **GitHub 安装** | ✅ 已实测 | `dsh plugin --profile web add github:xiaoyuyu6420/dsh-rewind`;桌面「设置 → 插件 → 添加插件」填仓库 URL |
-| **npm** | ⛔ 未发布 0.2.0 | 见 §2:本地 token 已吊销、账号 2FA 丢失;但 CI secret 的 token 仍可用 |
-| **桌面插件管理器** | ✅ 可用 | 设置 → 插件 → 添加插件:npm 名 / GitHub URL / 本地 `.tgz` |
-| **离线 tarball** | ✅ 可用 | `npm pack` → `dsh plugin --profile <p> add ./xiaoyuyu6420-dsh-rewind-0.2.0.tgz` |
-| **插件市场索引** | ➖ 未收录 | DSH 的市场索引由用户自己配置 URL(`plugin-market.indexes`),默认没有内置源;要收录需自建/自荐索引 JSON |
+| **GitHub Release tarball** | ✅ 0.3.8 起 | 推 `v*` tag 由 `.github/workflows/release.yml` 打包并挂资产:`dsh-rewind-<version>.tgz` |
+| **npm** | ⛔ 未发布 | 见 §2:本地 token 已吊销、账号 2FA 丢失;本仓库无 `NPM_TOKEN` secret |
+| **桌面插件管理器** | ✅ 可用 | 设置 → 插件 → 添加插件:GitHub URL / 本地 `.tgz`(npm 发布后才可填 npm 名) |
+| **离线 tarball** | ✅ 可用 | 下载 Release 的 `dsh-rewind-0.3.8.tgz`,或 `npm pack` → `dsh plugin --profile <p> add <tgz>` |
+| **插件市场索引** | 🚧 0.3.8 开始投稿 | awesome-dsh-plugin(PR,数据文件 `data/plugins/xiaoyuyu6420__dsh-rewind.yml`,驱动 dshmarket / awesome-dsh-plugin.com / dshmarket.com)、DSH Get(issue);官方实验性 plugin-market 无公共索引;OMDSH Hub 未投 |
 
 发版流水线(tag → 门禁 → `npm publish`)已就位:`.github/workflows/publish.yml`(幂等:版本已存在则跳过),
 CI 门禁在 `.github/workflows/ci.yml`。**推送 `v*` tag 即触发发布**(前提:仓库里有 `NPM_TOKEN` secret)。
@@ -112,9 +114,25 @@ git tag v0.2.0 && git push origin v0.2.0   # 打 tag 让流水线留痕(幂等,�
 | 0.3.5 | 2026-12-26 | 按用户反馈把操作行改回**助手消息操作行** `conversation.chat.assistant-actions`(👍👎/用量/时间同一行,`order:999` 排最后),并修掉 0.3.1 的根因:assistant-step 的 messageId 在 `data.finalNode.messageId`;GUI(CDP 实测)确认 `assistantSlots=1, ourRow=1, rcBtn=5`,0 console error。见 [compat-030.md](./compat-030.md) §12 | ⛔ 同上 |
 | 0.3.6 | 2026-12-27 | ① 编辑一键直达:点 ✎ 不再弹确认条,立即分叉并把原问题填回输入框(并 focus 输入框),不还原文件;② 图标/按钮改成官方同款(官方 primitives 图标组件 + 官方 .action 的 28px/6px 圆角/16px/tertiary 样式)。见 [compat-030.md](./compat-030.md) §13 | ⛔ 同上 |
 | 0.3.7 | 2026-12-29 | 编辑流程:点 ✎ 先弹编辑框(预填原问题可改),再勾选「回退到这条提问之前」或「不回退直接发送」;不再单击即回退。GUI 实测通过。见 [compat-030.md](./compat-030.md) §13 | ⛔ 同上 |
+| 0.3.8 | 2026-12-30 | 在 **0.3.0-rc.5** 上复验并修:① 回退确认条新增 **dryRun 预览**(「将还原 N 个文件,删除 M 个」);② 确认文案改为「从这条提问之前分叉新会话,原会话移入归档」;③ 宿主操作行 `.actions` 固定高度导致的遮挡 → 编辑框/确认条改为 `position:fixed` 悬浮层(按锚点计算,自动上下翻转,滚动/resize 跟随,`data-action-ongoing` 保持操作行可见);④ 「快捷 ▾」菜单新增外部点击关闭;⑤ 切会话时重置输入历史游标 `historyIndex`;⑥ `totalBlobBytes` 在 store 重建后从 0 起算会突破 `maxTotalBlobBytes` → 新增 `loadBlobBytes()`(读盘累加),补单测(host 19→20);⑦ `install.sh` 默认渠道改 GitHub、新增 `--npm`;⑧ 新增店面素材 `assets/icon-180.png`、`assets/screenshots/*.png`、`screenshots.json`;新增 `release.yml`;修 `publish.yml` 的 `if: env.NODE_AUTH_TOKEN` 作用域(移到 job 级 env)。门禁:host 20/20、contract 18/18、e2e-host 14/14、e2e-turn 22/22(0.3.0-rc.5)、GUI 走查全过 | ⛔ 同上 |
 
 0.2.2-rc.5 的验证方式:**不重启宿主**,直接从更新器缓存
 (`~/Library/Caches/@deepseek-aidsh-desktop-updater/pending/deepseek-harness-0.2.2-rc.5-mac-arm64.zip`)
 解出 app.asar 与 CLI,用 `DSH_ASAR` / `DSH_BIN` 指向它们跑门禁 —— 这样适配在用户重启前就完成了。
 
-npm 恢复后应补发的顺序:`0.2.0`(先,保持版本连续)→ `0.2.1`。两版的 GitHub 渠道已经可用。
+npm 恢复后应补发的顺序:`0.2.0`(先,保持版本连续)→ `0.2.1` → … → `0.3.8`。所有版本的 GitHub 渠道已经可用。
+
+## 9. 0.3.8 发版状态(2026-12-30)
+
+- **npm 仍不可用(复测)**:`npm --userconfig /Users/xiao/.npmrc whoami` → `E401`;本仓库 `gh secret list` 为空(无 `NPM_TOKEN`),
+  所以 `publish.yml` 在 `v0.3.8` tag 上会走「npm publish skipped (no NPM_TOKEN)」的 warning 分支(非失败)。
+  凭据恢复后:在 npm 网页重新生成 automation token → 存入本仓库 secret `NPM_TOKEN` → `gh workflow run publish.yml` 或重推 tag;
+  `publish.yml` 已把 `NODE_AUTH_TOKEN` 提到 **job 级 env**(原先写在 step 级 env,`if:` 读不到,永远 skipped)。
+- **GitHub Release**:`v0.3.8` tag 触发 `release.yml`,产出并挂载 `dsh-rewind-0.3.8.tgz`
+  (`https://github.com/xiaoyuyu6420/dsh-rewind/releases/download/v0.3.8/dsh-rewind-0.3.8.tgz`)。
+- **插件市场**:
+  - awesome-dsh-plugin(数据文件 PR)→ 合并后自动进入 dshmarket / dshmarket.com / awesome-dsh-plugin.com / DSH Get 的部分视图;
+  - DSH Get(dshget.com)→ 通过 `bobby-sheng/dshget-data` issue 提交;
+  - 官方实验性 plugin-market:无公共索引,用户需自配 URL,不投稿;
+  - OMDSH Hub(`omdsh-dev/dsh-hub-workshop`):需要额外 `package.json#dshWorkshop` 清单与证据 JSON,本轮未做。
+- **仓库元数据**:topics(`dsh-plugin` 等)、description、homepage 已更新;`screenshots.json` 在仓库根(5 张,顺序:rollback-confirm / turn-actions / after-rollback / edit-box / quick-menu)。

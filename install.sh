@@ -3,8 +3,9 @@
 # local tarball) or links this folder for development.
 #
 # Usage:
-#   ./install.sh                 install from npm (release channel)
-#   ./install.sh --github        install from the GitHub repo (tracks main)
+#   ./install.sh                 install from the GitHub repo (tracks main; npm is not published yet)
+#   ./install.sh --github        same as above
+#   ./install.sh --npm           install from npm (once @xiaoyuyu6420/dsh-rewind is published)
 #   ./install.sh --link          dev: link this working copy (edits apply on restart)
 #   ./install.sh --tarball FILE  install from a local .tgz
 #   ./install.sh --uninstall     remove the plugin from the profile
@@ -44,16 +45,17 @@ case "$arg" in
   --uninstall|uninstall) mode=uninstall ;;
   --link|link) mode=link ;;
   --github|github) mode=github ;;
+  --npm|npm) mode=npm ;;
   --tarball|tarball)
     mode=tarball
     target=${2:-}
     if [ -z "$target" ]; then echo "dsh-rewind: --tarball needs a file path" >&2; exit 1; fi
     ;;
   --help|-h)
-    sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//'
+    sed -n '2,18p' "$0" | sed 's/^# \{0,1\}//'
     exit 0
     ;;
-  '') ;;
+  '') mode=github ;;
   *) echo "dsh-rewind: unknown option $arg (try --help)" >&2; exit 1 ;;
 esac
 
@@ -65,7 +67,7 @@ case "$mode" in
     "$dsh_cli" plugin --profile "$profile" remove "$PKG"
     echo "dsh-rewind: removed from the $profile profile. Restart DeepSeek Harness to apply."
     ;;
-  install)
+  npm)
     "$dsh_cli" plugin --profile "$profile" add "$PKG"
     echo "dsh-rewind: installed from npm. Restart DeepSeek Harness, then reload the page."
     ;;

@@ -1,7 +1,7 @@
 {
   "name": "@xiaoyuyu6420/dsh-rewind",
-  "version": "0.3.7",
-  "description": "DeepSeek Harness 插件:回到任意提问之前重新来——对话回退到该提问之前(可选同时把 agent 之后改过的工作区文件一起还原,按轮 CAS 检查点),并附带常用提示词面板、输入历史 ↑↓、一键继续、收藏跳转、复制本轮问答与心情陪伴。Conversation rewind for DeepSeek Harness: roll back to before any question with optional per-turn workspace file restore (CAS checkpoints), plus saved prompts, input history, quick continue, starred jump, turn copy and a mood companion.",
+  "version": "0.3.8",
+  "description": "DeepSeek Harness plugin: rewind to before any question by forking a new session (the original session is archived, not rewritten), with optional per-turn workspace file restore from content-addressed (CAS) checkpoints that honour .gitignore and work without git; optional pre-turn git auto-commit. Also ships a Quick composer menu: saved prompts, input history (↑↓), one-click continue, starred-turn jump, copy-turn Markdown and a rest reminder.",
   "type": "module",
   "main": "./index.js",
   "exports": {
@@ -42,7 +42,12 @@
     "检查点",
     "输入历史",
     "快捷操作",
-    "复制本轮"
+    "复制本轮",
+    "archive",
+    "content-addressed",
+    "gitignore",
+    "input-history",
+    "quick-actions"
   ],
   "engines": {
     "node": ">=20",

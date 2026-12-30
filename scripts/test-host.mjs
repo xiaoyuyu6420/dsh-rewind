@@ -861,6 +861,32 @@ defineCase("大文件语义: >blobSizeCap 无内容、>trackSizeCap 无 sha，re
   assert.equal(skipped.get("big.txt"), "too-large", `big.txt skip 原因应为 too-large：${JSON.stringify(value.skipped)}`);
 });
 
+defineCase("blob 预算: store 重建（session/disposed 清理内存态）后仍按磁盘已用字节执行 maxTotalBlobBytes", async (env) => {
+  const ws = await env.ws();
+  await env.writeConfig({ blobSizeCap: 1024, maxTotalBlobBytes: 10 });
+  await writeFile(join(ws, "a.txt"), "aaaaaa"); // 6 bytes → baseline blob
+  const session = mkSession({ id: "s-budget", cwd: ws, events: [] });
+  const { mock } = await env.start({ sessions: [session] });
+  mock.emit(session, turnStart(0, 1));
+  await waitForFile(baselinePath(env, "s-budget"), "baseline");
+
+  // 会话被清理 → 内存里的 store 被移除；下一轮事件会重建 store（内存计数从 0 开始）
+  for (const handler of mock.handlers.get("session/disposed") ?? []) handler(session);
+  await writeFile(join(ws, "b.txt"), "bbbbbb"); // 再 6 bytes：6(磁盘已有)+6 > 10，应跳过存内容
+  mock.emit(session, turnEnd(1, 1));
+  await waitForFile(turnPath(env, "s-budget", 1), "turn-1");
+
+  const cp = await readJsonFile(turnPath(env, "s-budget", 1));
+  assert.ok(cp.files["b.txt"]?.sha !== undefined, `b.txt 应记录 sha：${JSON.stringify(cp.files["b.txt"])}`);
+  assert.equal(existsSync(join(blobsDir(env, "s-budget"), cp.files["b.txt"].sha)), false, "重建后的 store 必须把磁盘上已用的 blob 字节计入预算（超限不落盘）");
+  assert.ok(mock.warnings().some((line) => line.includes("blob storage over limit")), `应有超限告警：${JSON.stringify(mock.warnings())}`);
+
+  const res = await mock.api("restore", { sessionId: "s-budget", baseline: true });
+  assert.equal(res.status, 200, await dumpApi("restore budget", res));
+  await assertFileEquals(join(ws, "a.txt"), "aaaaaa", "a.txt 应还原");
+  assert.equal(existsSync(join(ws, "b.txt")), false, "baseline 之后新增的 b.txt 应删除");
+});
+
 defineCase("并发: 两次 restore 串行化互不踩；恢复期间 turn/end 快照不损坏", async (env) => {
   const ws = await env.ws();
   await writeFile(join(ws, "a.txt"), "A1");

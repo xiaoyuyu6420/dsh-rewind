@@ -1,0 +1,67 @@
+name: Release
+
+# 推送 v* tag → 跑离线门禁 → 打包 tarball → 创建/更新 GitHub Release 并挂资产
+# dsh-rewind-<version>.tgz。npm 不可用时,这是主要的可安装分发渠道
+# (README / 插件市场条目里的 tarball 字段都指向它)。
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Syntax check
+        run: node --check index.js && node --check client.js
+
+      - name: Host unit tests
+        run: node scripts/test-host.mjs --strict
+
+      - name: Client static guard
+        run: node scripts/check-client-static.mjs --strict
+
+      - name: Runtime contract guard (skips without a DSH install)
+        run: node scripts/check-runtime-contract.mjs
+
+      - name: Pack tarball
+        run: |
+          set -eu
+          version=$(node -p "require('./package.json').version")
+          tag="${GITHUB_REF_NAME}"
+          if [ "$tag" != "v$version" ]; then
+            echo "::error::tag $tag does not match package.json version $version"
+            exit 1
+          fi
+          npm pack --pack-destination dist
+          cp "dist/xiaoyuyu6420-dsh-rewind-$version.tgz" "dist/dsh-rewind-$version.tgz"
+          ls -l dist
+          echo "TARBALL=dist/dsh-rewind-$version.tgz" >> "$GITHUB_ENV"
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+
+      - name: Create or update GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          tag="${GITHUB_REF_NAME}"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" "$TARBALL" --clobber
+          else
+            gh release create "$tag" "$TARBALL" --title "dsh-rewind $VERSION" --generate-notes
+          fi

@@ -25,11 +25,18 @@ window.__ModuleLoader__.load({
 
     const ZH = {
       rollback: "回退到此",
-      rollbackConfirm: "确认回退？将丢弃这条提问及其后的对话",
+      rollbackConfirm: "确认回退？将从这条提问之前分叉新会话，原会话移入归档",
       rollbackBusy: "回退中…",
+      rollbackPreviewChecking: "正在检查工作区改动…",
+      rollbackPreview: "将还原 {restored} 个文件，删除 {deleted} 个",
+      rollbackPreviewPartial: "将还原 {restored} 个文件，删除 {deleted} 个（{skipped} 个跳过）",
+      rollbackPreviewNone: "本会话没有可还原的文件记录",
+      rollbackPreviewNothing: "工作区与检查点一致，无需还原",
+      rollbackPreviewFailed: "无法预览文件改动：{message}",
       rollbackDone: "已回退：还原 {restored} 个文件，删除 {deleted} 个",
       rollbackPartial: "已回退：还原 {restored} 个文件，删除 {deleted} 个（{skipped} 个跳过）",
       rollbackNone: "已回退（本会话没有可还原的文件记录）",
+      rollbackUnchanged: "已回退（工作区没有需要还原的改动）",
       restoreFailed: "对话已回退，但工作区文件还原失败：{message}",
       restoreFiles: "同时还原工作区文件",
       forkFailed: "创建子会话失败",
@@ -78,11 +85,18 @@ window.__ModuleLoader__.load({
     };
     const EN = {
       rollback: "Roll back here",
-      rollbackConfirm: "Confirm rollback? This discards this question and everything after it",
+      rollbackConfirm: "Confirm rollback? A new session will be forked before this question and the current one archived",
       rollbackBusy: "Rolling back…",
+      rollbackPreviewChecking: "Checking workspace changes…",
+      rollbackPreview: "Will restore {restored} files and delete {deleted}",
+      rollbackPreviewPartial: "Will restore {restored} files and delete {deleted} ({skipped} skipped)",
+      rollbackPreviewNone: "No restorable file records for this session",
+      rollbackPreviewNothing: "Workspace matches the checkpoint — nothing to restore",
+      rollbackPreviewFailed: "Could not preview file changes: {message}",
       rollbackDone: "Rolled back: restored {restored} files, deleted {deleted}",
       rollbackPartial: "Rolled back: restored {restored}, deleted {deleted} ({skipped} skipped)",
       rollbackNone: "Rolled back (no restorable file records for this session)",
+      rollbackUnchanged: "Rolled back (no workspace changes to restore)",
       restoreFailed: "Conversation rolled back, but restoring workspace files failed: {message}",
       restoreFiles: "Also restore workspace files",
       forkFailed: "Failed to create the forked session",
@@ -548,6 +562,7 @@ window.__ModuleLoader__.load({
         return `## Q\n${q.userText}\n\n## A\n${assistantTextOfTurn(snap, q.turn)}`;
       });
       const [confirming, setConfirming] = useState(false);
+      const [preview, setPreview] = useState(null);
       const [editing, setEditing] = useState(false);
       const [editText, setEditText] = useState("");
       const [editRollback, setEditRollback] = useState(true);
@@ -560,6 +575,38 @@ window.__ModuleLoader__.load({
         const turn = info?.turn;
         setStarred(turn !== undefined && safeCompute(false, () => loadStars(sessionId).includes(turn)));
       }, [sessionId, info?.turn]);
+
+      // 面板(编辑框/确认条/提示)用 position: fixed 悬浮在操作行下方:宿主操作行固定 28px 高、
+      // 滚动区域底部还会裁剪溢出内容,流内展开会被裁掉或把图标行顶到正文上;fixed 不受裁剪影响。
+      // 位置按操作行 rect 计算(右边缘对齐,下方放不下时翻到上方),滚动/缩放时跟随。
+      const hasPopover = editing || confirming || busy || note !== null;
+      const anchorRef = useRef(null);
+      const floatRef = useRef(null);
+      const [floatPos, setFloatPos] = useState(null);
+      const useIsoLayoutEffect = React.useLayoutEffect ?? useEffect;
+      useIsoLayoutEffect(() => {
+        if (!hasPopover) { setFloatPos(null); return; }
+        const place = () => {
+          safeDom(() => {
+            const a = anchorRef.current, p = floatRef.current;
+            if (!a || !p) return;
+            const r = a.getBoundingClientRect();
+            const vw = window.innerWidth, vh = window.innerHeight;
+            const w = p.offsetWidth || 320, h = p.offsetHeight || 40;
+            const left = Math.round(Math.max(8, Math.min(r.right - w, vw - w - 8)));
+            let top = Math.round(r.bottom + 6);
+            if (top + h > vh - 8) top = Math.round(Math.max(8, r.top - h - 6));
+            setFloatPos((old) => (old !== null && old.left === left && old.top === top ? old : { left, top }));
+          });
+        };
+        place();
+        window.addEventListener("resize", place);
+        window.addEventListener("scroll", place, true);
+        return () => {
+          window.removeEventListener("resize", place);
+          window.removeEventListener("scroll", place, true);
+        };
+      }, [hasPopover, editing, confirming, busy, note, preview]);
 
       if (info === null) return null;
       const canEdit = info.isLastQuestion === true;
@@ -589,7 +636,7 @@ window.__ModuleLoader__.load({
           const deleted = r?.deleted?.length ?? 0;
           const skipped = r?.skipped?.length ?? 0;
           if (r === null || r === undefined || (restored === 0 && deleted === 0)) {
-            show(t("rollbackNone"), "info");
+            show(r?.mode === "none" || r === null || r === undefined ? t("rollbackNone") : t("rollbackUnchanged"), "info");
           } else if (skipped > 0) {
             show(t("rollbackPartial", { restored, deleted, skipped }), "info");
           } else {
@@ -599,9 +646,31 @@ window.__ModuleLoader__.load({
         setBusy(false);
       };
 
+      // 打开确认条时先做一次 dryRun 预览,把「将还原 N 个文件、删除 M 个」摆给用户看
+      // (还原是破坏性的,先给影响面);预览失败不阻断确认。
+      const previewRestore = async () => {
+        setPreview(null);
+        const payload = info.boundarySeq === null
+          ? { sessionId, baseline: true, dryRun: true }
+          : { sessionId, atSeq: info.boundarySeq, dryRun: true };
+        const result = await settle(callApi("restore", payload));
+        if (result.ok) {
+          const r = result.value ?? {};
+          setPreview({
+            ok: true,
+            mode: r.mode,
+            restored: Array.isArray(r.restored) ? r.restored.length : 0,
+            deleted: Array.isArray(r.deleted) ? r.deleted.length : 0,
+            skipped: Array.isArray(r.skipped) ? r.skipped.length : 0
+          });
+        } else {
+          setPreview({ ok: false, message: result.error instanceof Error ? result.error.message : String(result.error) });
+        }
+      };
+
       const onRollback = () => {
         if (busy) return;
-        if (!confirming) { setConfirming(true); return; }
+        if (!confirming) { setConfirming(true); void previewRestore(); return; }
         setConfirming(false);
         void doRollback(restoreFiles, undefined);
       };
@@ -663,9 +732,13 @@ window.__ModuleLoader__.load({
       };
 
       const chip = { display: "inline-flex", alignItems: "center", gap: 6, fontSize: "12px", color: "var(--dsw-alias-label-secondary, inherit)" };
+      // 悬浮面板容器 + 不透明底(盖在正文/输入框上方时不透字);data-action-ongoing 沿用宿主
+      // 约定,让"悬停才显示"的操作行在面板打开期间保持可见。
+      const popover = { display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 6 };
+      const panelSurface = { background: "var(--dsw-alias-bg-layer-2, #fff)", boxShadow: "0 6px 18px rgba(0, 0, 0, 0.14)", borderRadius: "8px" };
 
       return h("div",
-        { style: { display: "inline-flex", flexDirection: "column", gap: 4, margin: "0 0 0 4px", alignItems: "flex-end", order: 999 }, "data-dsh-rewind-actions": `t${info.turn}` },
+        { ref: anchorRef, "data-action-ongoing": hasPopover ? "1" : undefined, style: { display: "inline-flex", alignItems: "center", margin: "0 0 0 4px", order: 999 }, "data-dsh-rewind-actions": `t${info.turn}` },
         h("div", { style: { display: "flex", alignItems: "center", gap: 8, height: 28 } },
           h("button", {
             type: "button", className: "rc-icon-btn", disabled: busy,
@@ -677,7 +750,8 @@ window.__ModuleLoader__.load({
           h("button", { type: "button", className: "rc-icon-btn", title: t("copyMarkdown"), "aria-label": t("copyMarkdown"), onClick: () => void onCopy() }, h(CopyIcon)),
           h("button", { type: "button", className: "rc-icon-btn", style: starred ? { color: "var(--dsw-alias-label-secondary)" } : undefined, title: starred ? t("starRemove") : t("star"), "aria-label": starred ? t("starRemove") : t("star"), onClick: onStar }, h(StarIcon, { filled: starred }))
         ),
-        editing ? h("div", { style: { ...chip, flexDirection: "column", alignItems: "stretch", gap: 6, padding: "6px 8px", border: "1px solid var(--dsw-alias-border-l1, #333)", borderRadius: "8px", background: "var(--dsw-alias-interactive-bg-hover, rgba(0,0,0,.04))", width: 380, maxWidth: "70vw" } },
+        hasPopover ? h("div", { ref: floatRef, "data-dsh-rewind-float": "1", style: { position: "fixed", zIndex: 1000, left: floatPos !== null ? floatPos.left : -9999, top: floatPos !== null ? floatPos.top : -9999, ...popover } },
+        editing ? h("div", { style: { ...chip, ...panelSurface, flexDirection: "column", alignItems: "stretch", gap: 6, padding: "6px 8px", border: "1px solid var(--dsw-alias-border-l1, #333)", width: 380, maxWidth: "70vw" } },
           h("textarea", {
             value: editText, onChange: (e) => setEditText(e.target.value), rows: 3, autoFocus: true, placeholder: t("editPlaceholder"),
             style: { width: "100%", boxSizing: "border-box", resize: "vertical", fontSize: 13, lineHeight: 1.5, padding: 6, borderRadius: 6, border: "1px solid var(--dsw-alias-border-l1, #333)", background: "transparent", color: "inherit", fontFamily: "inherit" },
@@ -690,15 +764,30 @@ window.__ModuleLoader__.load({
             h("button", { type: "button", style: textButtonStyle, onClick: cancelEdit }, t("cancel")),
             h("button", { type: "button", style: textButtonStyle, disabled: busy || editText.trim() === "", onClick: () => void confirmEdit() }, t("editConfirm")))
         ) : null,
-        confirming ? h("div", { style: { ...chip, padding: "4px 8px", border: "1px solid var(--dsw-alias-border-l1, #333)", borderRadius: "8px", background: "var(--dsw-alias-interactive-bg-hover, rgba(0,0,0,.04))" } },
+        confirming ? h("div", { style: { ...chip, ...panelSurface, padding: "4px 8px", border: "1px solid var(--dsw-alias-border-l1, #333)", flexWrap: "wrap", maxWidth: "70vw" } },
           h("label", { style: chip },
             h("input", { type: "checkbox", checked: restoreFiles, onChange: (e) => setRestoreFiles(e.target.checked) }),
             t("restoreFiles")),
+          restoreFiles
+            ? h("span", { style: { fontSize: 12, opacity: 0.75 }, "data-dsh-rewind-preview": "1" },
+                preview === null
+                  ? t("rollbackPreviewChecking")
+                  : preview.ok === false
+                    ? t("rollbackPreviewFailed", { message: preview.message })
+                    : preview.mode === "none"
+                      ? t("rollbackPreviewNone")
+                      : preview.restored === 0 && preview.deleted === 0
+                        ? t("rollbackPreviewNothing")
+                        : preview.skipped > 0
+                          ? t("rollbackPreviewPartial", { restored: preview.restored, deleted: preview.deleted, skipped: preview.skipped })
+                          : t("rollbackPreview", { restored: preview.restored, deleted: preview.deleted }))
+            : null,
           h("button", { type: "button", style: textButtonStyle, onClick: () => { setConfirming(false); void doRollback(restoreFiles, canEdit ? info.userText : undefined); } }, t("confirm")),
-          h("button", { type: "button", style: textButtonStyle, onClick: () => setConfirming(false) }, t("cancel"))
+          h("button", { type: "button", style: textButtonStyle, onClick: () => { setConfirming(false); setPreview(null); } }, t("cancel"))
         ) : null,
-        busy ? h("div", { style: chip }, t("rollbackBusy")) : null,
-        note !== null ? h("div", { style: { ...chip, color: note.tone === "error" ? "#d9534f" : undefined } }, note.text) : null
+        busy ? h("div", { style: { ...chip, ...panelSurface, padding: "4px 8px" } }, t("rollbackBusy")) : null,
+        note !== null ? h("div", { style: { ...chip, ...panelSurface, padding: "4px 8px", color: note.tone === "error" ? "#d9534f" : undefined } }, note.text) : null
+        ) : null
       );
     }
 
@@ -712,6 +801,7 @@ window.__ModuleLoader__.load({
     function useActiveSession(sessionId) {
       useEffect(() => {
         currentSessionId = sessionId;
+        historyIndex = -1; // 切会话后旧的 ↑↓ 游标不再有效
         return () => { if (currentSessionId === sessionId) currentSessionId = null; };
       }, [sessionId]);
     }
@@ -797,6 +887,16 @@ window.__ModuleLoader__.load({
       useEffect(() => { ensurePromptWrapped(sessionId); }, [sessionId]);
 
       const close = () => { setOpen(false); setView("root"); setEditing(false); };
+      // 点菜单外部任意处收起菜单(此前只能再点一次「快捷」或选一项才能关)
+      const rootRef = useRef(null);
+      useEffect(() => {
+        if (!open) return;
+        const onDown = (e) => {
+          if (rootRef.current && e.target instanceof Node && !rootRef.current.contains(e.target)) close();
+        };
+        document.addEventListener("pointerdown", onDown, true);
+        return () => document.removeEventListener("pointerdown", onDown, true);
+      }, [open]);
       const openView = (v) => {
         if (v === "history") setItems(historyCache.get(sessionId) ?? loadHistory(sessionId));
         if (v === "stars") setStars(loadStars(sessionId));
@@ -828,7 +928,7 @@ window.__ModuleLoader__.load({
         onClick
       }, h("span", null, label), opts.hint === undefined ? null : h("span", { style: { opacity: 0.45, fontSize: 12 } }, opts.hint));
 
-      return h("div", { style: { position: "relative", display: "inline-flex", alignItems: "center" } },
+      return h("div", { ref: rootRef, style: { position: "relative", display: "inline-flex", alignItems: "center" } },
         h("button", {
           type: "button",
           style: { ...composerBtn, fontSize: 13, gap: 2, padding: "4px 6px" },
