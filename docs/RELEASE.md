@@ -30,8 +30,10 @@ CI 门禁在 `.github/workflows/ci.yml`。**推送 `v*` tag 即触发发布**(�
 
 - 门禁全过、tarball 正确(12 文件 / 34.3 kB / `@xiaoyuyu6420/dsh-rewind@0.2.0`);
 - `npm publish` 在 **PUT 建包** 这一步失败:`E404 Not Found - PUT .../@xiaoyuyu6420%2fdsh-rewind`;
-- 结论:该 `NPM_TOKEN` 是**按包授权的 granular token**(能发 `@xiaoyuyu6420/dsh-backup`,无创建新包权限)。
-  所以它只能维持 dsh-backup 自己的发版,**不能用来发新包**。
+- 当时的结论:该 `NPM_TOKEN` 是按包授权的 granular token,不能创建新包。
+  **2026-12-30 更正**:dsh-backup 的 `NPM_TOKEN` secret 在 2026-12-07 更新过,12-29 还成功发布了
+  `dsh-backup@0.15.2`(账号 yuchengtang)。10-30 测的是旧 token,对现在这份 token 的权限没有结论;
+  它能不能创建新包,要真正发一次才知道。
 - 临时工作流已用 PR #136 回滚:dsh-backup 的 `.github/workflows/` 只剩 `ci.yml / compat.yml / publish.yml`,
   `package.json` 仍是 0.14.2,发布逻辑未变(只在 Actions 历史里多了一条失败 run)。
 
@@ -124,16 +126,19 @@ npm 恢复后应补发的顺序:`0.2.0`(先,保持版本连续)→ `0.2.1` → �
 
 ## 9. 0.3.8 发版状态(2026-12-30)
 
-- **npm 仍不可用(0.3.8 tag 实测)**:
-  - 仓库里其实**有** `NPM_TOKEN` secret(之前 `publish.yml` 的 step 级 env 让 `if:` 永远为假,所以从没真正用过它)。
-    0.3.8 把 `NODE_AUTH_TOKEN` 提到 job 级 env 后,`v0.3.8` 的 publish run 真的执行了 `npm publish`,
-    结果 `E404 Not Found - PUT https://registry.npmjs.org/@xiaoyuyu6420%2fdsh-rewind` —— 与 0.2.0 时测试的结论一致:
-    该 token 是**按包授权的 granular token**(能发 `@xiaoyuyu6420/dsh-backup`,没有创建新包 `@xiaoyuyu6420/dsh-rewind` 的权限)。
-    `npm whoami` 用本机 `~/.npmrc` 的旧 token 仍是 401(本机 token 与仓库 secret 不是同一个)。
-  - 因此 `publish.yml` 的发布步骤对 `E404/E403/EOTP` 只发 warning 并放行(不把 tag 变成红色构建);其它错误照常失败。
-  - 要真正发 npm:登录 npm 账号(2FA 设备丢失 → 走 npm 支持重置 2FA,或找 TOTP 备份)后,新建
-    **classic automation token**(或对 `@xiaoyuyu6420` scope 全部包有 read/write 的 granular token),存为
-    本仓库 `NPM_TOKEN` secret,再 `gh workflow run publish.yml --ref v0.3.8`(或重推 tag)即可。
+- **npm 未发布。根因更正(2026-12-30,用 API 复核)**:
+  - 本仓库的 Actions secrets 数量是 **0**(`GET /actions/secrets` → total_count 0),`NPM_TOKEN` 根本不存在。
+    之前"仓库里有 NPM_TOKEN、是按包授权的 granular token"的判断是错的:
+    v0.3.8 的 publish run 里 `NODE_AUTH_TOKEN` 实际为空(日志里显示为 XXXXX 占位),
+    npm 带着无效凭据 PUT 建包 → registry 对未认证的新建包请求返回 E404;
+    手动触发的 `npm-check.yml` 里 `npm whoami` → E401,同样说明没有有效 token。
+  - 有效的那份 token 在 **dsh-backup 仓库**的 `NPM_TOKEN` secret 里(12-07 存入,12-29 成功发布 0.15.2)。
+    GitHub secret 只写不可读,无法直接拷到本仓库。两条路:
+    ① 用户手里有 token 原文的话:`gh secret set NPM_TOKEN -R xiaoyuyu6420/dsh-rewind`,
+    然后 `gh workflow run publish.yml --ref v0.3.8`;
+    ② 在 dsh-backup 加一个临时 `workflow_dispatch` 工作流,checkout 本仓库 v0.3.8 → 门禁 → `npm publish`
+    (用该仓库自己的 secret,10-30 用过一次这个办法,当时是旧 token)。发完删除。
+  - `publish.yml` 对 `E404/E403/EOTP` 只发 warning 并放行(不把 tag 变成红色构建);其它错误照常失败。
 - **GitHub Release**:`v0.3.8` tag 触发 `release.yml`(门禁 → `npm pack` → `gh release create`),产出并挂载 `dsh-rewind-0.3.8.tgz`
   (`https://github.com/xiaoyuyu6420/dsh-rewind/releases/download/v0.3.8/dsh-rewind-0.3.8.tgz`)。
   首次 tag 时 `npm pack --pack-destination dist` 因 `dist/` 不存在失败 → 已加 `mkdir -p dist` 并重推 tag。
