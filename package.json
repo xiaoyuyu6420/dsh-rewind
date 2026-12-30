@@ -1,7 +1,7 @@
 {
   "name": "@xiaoyuyu6420/dsh-rewind",
   "version": "0.3.8",
-  "description": "DeepSeek Harness plugin: rewind to before any question by forking a new session (the original session is archived, not rewritten), with optional per-turn workspace file restore from content-addressed (CAS) checkpoints that honour .gitignore and work without git; optional pre-turn git auto-commit. Also ships a Quick composer menu: saved prompts, input history (↑↓), one-click continue, starred-turn jump, copy-turn Markdown and a rest reminder.",
+  "description": "DSH plugin that rewinds a conversation by forking a new session before a chosen question and archiving the original, with optional workspace file restore from per-turn checkpoints (honours .gitignore, no git needed). Also adds a Quick menu next to the composer: saved prompts, input history, continue, stars, copy turn, rest reminder.",
   "type": "module",
   "main": "./index.js",
   "exports": {

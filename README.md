@@ -2,119 +2,105 @@
 
 [English](README.en.md) | 中文
 
-为 DeepSeek Harness（DSH）界面补上「回到这条提问之前重新来」的能力：
-每条提问旁挂一排快捷控件，回退对话时**可选**把这个提问之后 agent 改过的工作区文件一起还原；
-另带一个「快捷」菜单（常用提示词 / 输入历史 ↑↓ / 一键「继续」 / 收藏跳转 / 休息提醒）与复制本轮问答。
+给 DeepSeek Harness（DSH）加一个「回到这条提问之前重新来」的功能。每条提问下面多一排按钮，回退对话的时候可以顺手把 agent 在这之后改过的工作区文件一起还原。输入框旁边还多了一个「快捷」菜单：常用提示词、输入历史、一键继续、收藏跳转、休息提醒，以及复制本轮问答。
 
-![回退确认条：悬浮在操作行下方，先预览将还原/删除几个文件](assets/screenshots/rollback-confirm.png)
+![回退确认](assets/screenshots/rollback-confirm.png)
 
-**一句话的差异点**：回退是「**从这条提问之前分叉新会话、原会话归档**」，不改写历史；文件还原用**按轮内容寻址（CAS）检查点**，尊重 `.gitignore`、不依赖 git 仓库；还可选在每轮前自动 git 提交；另外附一套**输入框「快捷 ▾」工作台**。详见[和同类回退插件怎么选](#和同类回退插件怎么选)。
+和其它回退插件不太一样的地方：回退不改写当前会话，而是在这条提问之前分叉出一个新会话，原会话进归档。文件还原靠每轮结束时存的检查点（内容寻址，认 `.gitignore`），工作区不是 git 仓库也能用。细节见[和其它回退插件的区别](#和其它回退插件的区别)。
 
-适配 **DSH 0.3.x**（0.3.8 在 **0.3.0-rc.5** 上完成真机验收；0.2.x 宿主请继续用插件 0.2.2，历史记录见 [docs/](docs/)）。
-宿主升级的逐条契约复核：[0.2.1-rc.2 → rc.5](docs/compat-rc5.md)、[0.2.1-rc.5 → 0.2.2-rc.5](docs/compat-022.md)、[0.2.2-rc.5 → 0.3.0-rc.2](docs/compat-030.md)；0.3.8 在 0.3.0-rc.5 上的复验与修复见 [docs/RELEASE.md](docs/RELEASE.md) 与 [docs/compat-rc5.md](docs/compat-rc5.md)。
+适配 DSH 0.3.x，0.3.8 在 0.3.0-rc.5 上做过完整的真机测试。0.2.x 的宿主请继续用插件 0.2.2。每次宿主升级后的契约复核记录在 [docs/](docs/) 里：[0.2.1-rc.2 → rc.5](docs/compat-rc5.md)、[0.2.1-rc.5 → 0.2.2-rc.5](docs/compat-022.md)、[0.2.2-rc.5 → 0.3.0-rc.2](docs/compat-030.md)；0.3.8 的改动见 [docs/RELEASE.md](docs/RELEASE.md)。
 
 ## 截图
 
-| 回退确认：先预览「将还原 N 个文件，删除 M 个」 | 修改并重发：编辑框浮在操作行下方 |
+| 回退前先看会动几个文件 | 改完问题再发 |
 |---|---|
 | ![](assets/screenshots/rollback-confirm.png) | ![](assets/screenshots/edit-box.png) |
-| 回退后：分叉新会话继承历史并回填原提问 | 输入框「快捷 ▾」菜单 |
+| 回退后：新会话接上历史，原问题回到输入框 | 输入框旁的「快捷 ▾」菜单 |
 | ![](assets/screenshots/after-rollback.png) | ![](assets/screenshots/quick-menu.png) |
-| 两轮对话后的助手消息操作行（↶ ✎ 🔁 📋 ⭐ 排在官方操作行末尾） | |
+| 每条回答下方的按钮行 | |
 | ![](assets/screenshots/turn-actions.png) | |
 
 ## 功能
 
-> 0.3.5 起,操作行并进官方**助手消息操作行**(宿主槽 `conversation.chat.assistant-actions`,和 👍👎/用量/时间同一行、排在最后)。
+从 0.3.5 起，按钮行并进了官方的助手消息操作行（宿主槽 `conversation.chat.assistant-actions`，和 👍👎/用量/时间在同一行，排在最后）。
 
-### 每轮问答下方的操作行
+### 每条回答下方的按钮
 
-| 控件 | 作用 |
+| 按钮 | 作用 |
 |---|---|
-| ↶ 回退到此 | 从这条提问**之前**分叉出新会话，原会话移入归档（不改写历史）；弹确认条，先 dryRun 预览「将还原 N 个文件，删除 M 个」，带「是否同时还原工作区文件」勾选（默认勾） |
-| ✎ 修改并重发 | 仅最后一条：先弹出编辑框改文字；确认时可选「回退到这条提问之前（分叉新会话）」或「不回退，直接发送修改后的文字」 |
-| 🔁 重新生成 | 从这条之前分叉 + 原样重问一遍（保留文件、不还原） |
-| 📋 复制 Markdown | 一键复制「这一轮的提问 + 回答」为 Markdown |
-| ⭐ 收藏 | 收藏/取消收藏这条消息，可在输入框旁列表跳转回去 |
+| ↶ 回退到此 | 从这条提问之前分叉出新会话，原会话进归档。点下去先弹确认条，上面写着「将还原 N 个文件，删除 M 个」，「同时还原工作区文件」默认勾上，可以去掉 |
+| ✎ 修改并重发 | 只有最后一条有。先弹出编辑框改问题，确认时选「回退到这条提问之前」或「不回退，直接发送」 |
+| 🔁 重新生成 | 从这条之前分叉，把原问题再问一遍，不动文件 |
+| 📋 复制 Markdown | 把这一轮的提问和回答复制成 Markdown |
+| ⭐ 收藏 | 收藏或取消收藏这条消息，之后可以从输入框旁的列表跳回来 |
 
-### 输入框左侧:一个「快捷 ▾」菜单
+### 输入框旁的「快捷 ▾」菜单
 
-输入框左侧只有一个带文字的 **快捷 ▾** 按钮(不再是一排无标签小图标),点开菜单每项都有中文标签:
-
-- **常用提示词**:本地保存的短语,点一下填入输入框,可编辑
-- **继续**:一键发「继续」
-- **输入历史**:列表选择;**空输入框里按 ↑↓ 仍可直接翻历史**
-- **收藏的轮次**:列出收藏消息,点击跳回那一轮
-- **休息提醒**:长时间运行时提示休息(可在菜单里开/关)
+- 常用提示词：本地存的短语，点一下填进输入框，可以编辑
+- 继续：直接发一句「继续」
+- 输入历史：从列表里选；输入框空着的时候按 ↑↓ 也能翻
+- 收藏的轮次：列出收藏的消息，点一下跳到那一轮
+- 休息提醒：运行时间长了提醒你休息，可以在菜单里开关
 
 ### Host 侧
 
-- 每轮 `turn/end` 记录工作区文件检查点（CAS 内容寻址快照，忽略 `.git`/`node_modules` 等，遵守 `.gitignore`）
-- 每轮 `turn/start` 前**自动 git 提交**（可选，默认开）作为额外保险
-- 提供 restore API，按事件序号把工作区还原到指定轮次
+- 每轮 `turn/end` 给工作区文件存一份检查点（内容寻址快照，跳过 `.git`、`node_modules` 这类目录，遵守 `.gitignore`）
+- 每轮 `turn/start` 之前自动 git commit 一次（可选，默认开）
+- 提供 restore API，按事件序号把工作区还原到某一轮
 
 ## 安装
 
-> ⚠️ **npm 尚未发布**（发布凭据待恢复，见 [docs/RELEASE.md](docs/RELEASE.md)）。目前请用 **GitHub 源** 或 **GitHub Release 的预构建 `.tgz`** 安装；入口在
-> [Releases](https://github.com/xiaoyuyu6420/dsh-rewind/releases)（`v0.3.8` 起提供 `dsh-rewind-0.3.8.tgz`）。
+npm 上还没有这个包，发布凭据的事见 [docs/RELEASE.md](docs/RELEASE.md)。目前从 GitHub 或 GitHub Release 里打包好的 `.tgz` 装，下载地址在 [Releases](https://github.com/xiaoyuyu6420/dsh-rewind/releases)（v0.3.8 起有 `dsh-rewind-0.3.8.tgz`）。
 
-### 桌面端:插件管理器(推荐)
+### 桌面端：插件管理器
 
-DSH Desktop **设置 → 插件 → 添加插件**,输入 GitHub 地址 `https://github.com/xiaoyuyu6420/dsh-rewind`,
-或 Release 里下载的 `dsh-rewind-0.3.8.tgz` 的本地绝对路径。
-装完完全退出并重启 DeepSeek Harness。
+DSH Desktop 的「设置 → 插件 → 添加插件」里填 GitHub 地址 `https://github.com/xiaoyuyu6420/dsh-rewind`，或者填下载好的 `dsh-rewind-0.3.8.tgz` 的本地路径。装完把 DeepSeek Harness 完全退出再打开。
 
-### 命令行 / Web profile
+### 命令行 / web profile
 
 ```bash
-dsh plugin --profile web add github:xiaoyuyu6420/dsh-rewind                  # GitHub(跟随 main)
-dsh plugin --profile web add /abs/path/dsh-rewind-0.3.8.tgz                   # Release 预构建 tarball
+dsh plugin --profile web add github:xiaoyuyu6420/dsh-rewind                  # 跟随 main
+dsh plugin --profile web add /abs/path/dsh-rewind-0.3.8.tgz                   # 固定版本
 # npm 发布后：dsh plugin --profile web add @xiaoyuyu6420/dsh-rewind
 ```
 
-本仓库的 `install.sh` 把各种渠道包了一层(自动定位 Desktop 内置 CLI,可用
-`DSH_CLI=/path/to/dsh` 指定):
+仓库里的 `install.sh` 把这几种方式包了一层，会自动找 Desktop 自带的 CLI（也可以用 `DSH_CLI=/path/to/dsh` 指定）：
 
 ```bash
-./install.sh                  # 默认 desktop profile,从 GitHub 安装
-./install.sh --npm            # 从 npm 安装(npm 发布后可用)
-./install.sh --tarball FILE    # 从本地 .tgz 安装
-./install.sh --link           # 开发态:link 本目录,改完源码重启即生效
+./install.sh                  # 默认 desktop profile，从 GitHub 装
+./install.sh --npm            # 从 npm 装（npm 发布后可用）
+./install.sh --tarball FILE   # 从本地 .tgz 装
+./install.sh --link           # 开发用：link 本目录，改完源码重启就生效
 ./install.sh --uninstall      # 卸载
-PROFILE=web ./install.sh      # 换 profile(默认 desktop)
+PROFILE=web ./install.sh      # 换 profile（默认 desktop）
 ```
 
-> ⚠️ 开发态请用 `--link`(即 `link:` 依赖):pnpm 的 `file:` 依赖是**复制**而非软链,
-> 改完源码必须重新 add。桌面端运行期间不要用命令行改 profile(宿主持锁,会报
-> `timed out waiting for the writer lock`)。
-> `headless` profile 不适用(插件 inject `webServer`/`connection`,headless 没有这两个服务)。
+开发的时候用 `--link`（也就是 `link:` 依赖）。pnpm 的 `file:` 依赖是复制一份而不是软链，改完源码得重新 add。桌面端运行期间不要用命令行改 profile，宿主持着锁，会报 `timed out waiting for the writer lock`。`headless` profile 用不了这个插件，因为它 inject 了 `webServer` 和 `connection`，headless 没有这两个服务。
 
-完整安装/配置/排错见 [docs/INSTALL.md](docs/INSTALL.md)。
-> ℹ️ **与 npm 上同名包无关**:npm 有一个无作用域的 `dsh-rewind`(作者 l-dot,2026-08 后停更;
-> 它注入的 `conversationEvents` 服务在 DSH 0.2.1 已不存在,装在新版宿主上不会生效)。
-> 本项目的包名是带作用域的 `@xiaoyuyu6420/dsh-rewind`,仓库是 [xiaoyuyu6420/dsh-rewind](https://github.com/xiaoyuyu6420/dsh-rewind)。
-> 两者实现不同:本项目用内联按钮 + 按轮 CAS 检查点精确还原 + 分叉新会话;详见 [docs/RELEASE.md](docs/RELEASE.md)。
+更多安装、配置和排错说明见 [docs/INSTALL.md](docs/INSTALL.md)。
 
-发版渠道与当前状态(npm / GitHub / tarball)见 [docs/RELEASE.md](docs/RELEASE.md)。
+npm 上有个无作用域的 `dsh-rewind`（作者 l-dot，2026-08 之后没再更新），跟这个项目没关系。它 inject 的 `conversationEvents` 服务在 DSH 0.2.1 里已经不存在了，装在新版宿主上不会生效。本项目的包名带作用域，是 `@xiaoyuyu6420/dsh-rewind`，仓库在 [xiaoyuyu6420/dsh-rewind](https://github.com/xiaoyuyu6420/dsh-rewind)。
+
+发版渠道和当前状态见 [docs/RELEASE.md](docs/RELEASE.md)。
 
 ## 验证
 
-在 DSH **0.3.0-rc.5**（macOS arm64，0.3.8 验收）上全绿，0.2.x 记录见 [docs/compat-022.md](docs/compat-022.md)：
+在 DSH 0.3.0-rc.5（macOS arm64）上跑过 0.3.8 的全部测试，都通过了。0.2.x 的记录在 [docs/compat-022.md](docs/compat-022.md)。
 
-| 门禁 | 命令 | 结果 |
+| 测试 | 命令 | 结果 |
 |---|---|---|
-| Host 半区单测 | `node scripts/test-host.mjs --strict` | **20/20**（快照/还原/鉴权/git 自动提交/并发/blob 预算） |
-| 真机 boot 冒烟 | `node scripts/e2e-host.mjs` | **14/14**（隔离 DSH_HOME、tarball 安装、boot 200、client bundle、API/401/405/404） |
-| 真机轮次闭环 | `node scripts/e2e-turn.mjs` | **22/22**（隔离 home + 本地假模型端点 → **真实两轮对话** → 检查点落盘 → HTTP restore 精确还原文件；见 [docs/e2e-turn.md](docs/e2e-turn.md)） |
-| Client 静态守护 | `node scripts/check-client-static.mjs --strict` | **PASS**（`ctx.<service>` 访问与 `inject` 一致、bundle 可在沙箱加载并 apply） |
-| 宿主契约守卫 | `node scripts/check-runtime-contract.mjs` | **18/18 PASS**（`DSH_ASAR` 可指向任意版本 asar）（依赖的宿主/客户端契约点，**升级 DSH 后先跑这个**；见 [docs/runtime-contract.md](docs/runtime-contract.md)） |
-| 真机 GUI 走查（0.3.8） | 临时 CDP 脚本（非公共门禁） | 两轮对话出操作行；点 ↶ 预览「将还原 1 个文件，删除 1 个」；确认后文件还原 + 原会话归档 + 新会话回填原提问；控制台 0 错误 |
+| Host 单测 | `node scripts/test-host.mjs --strict` | 20/20（快照、还原、鉴权、git 自动提交、并发、blob 预算） |
+| 真机启动冒烟 | `node scripts/e2e-host.mjs` | 14/14（隔离 DSH_HOME、装 tarball、启动、client bundle、API 的 401/405/404） |
+| 真机两轮对话 | `node scripts/e2e-turn.mjs` | 22/22（隔离 home 加一个本地假模型端点，真实跑两轮对话，检查点落盘，HTTP restore 把文件还原回去；见 [docs/e2e-turn.md](docs/e2e-turn.md)） |
+| Client 静态检查 | `node scripts/check-client-static.mjs --strict` | PASS（`ctx.<service>` 的访问和 `inject` 声明一致，bundle 能在沙箱里加载并 apply） |
+| 宿主契约检查 | `node scripts/check-runtime-contract.mjs` | 18/18（`DSH_ASAR` 可以指向任意版本的 asar；升级 DSH 之后先跑这个，见 [docs/runtime-contract.md](docs/runtime-contract.md)） |
+| GUI 走查（0.3.8） | 临时 CDP 脚本，不算正式门禁 | 两轮对话出按钮行；点 ↶ 预览「将还原 1 个文件，删除 1 个」；确认后文件还原、原会话归档、新会话回填原问题；控制台 0 个错误 |
 
-测试都用临时 `DSH_HOME`，不会碰真实 `~/.dsh`；环境缺 `dsh`/`pnpm`/网络时 e2e 会明确 SKIP。
+测试都用临时的 `DSH_HOME`，不会碰真实的 `~/.dsh`。环境里没有 `dsh`、`pnpm` 或网络时，e2e 会直接报 SKIP。
 
 ## 配置
 
-Host 配置：`~/.dsh/storages/dsh-rewind/config.json`
+Host 配置文件在 `~/.dsh/storages/dsh-rewind/config.json`：
 
 ```json
 {
@@ -124,78 +110,72 @@ Host 配置：`~/.dsh/storages/dsh-rewind/config.json`
 }
 ```
 
-- `enabled: false` — 关闭文件检查点
-- `gitAutoCommit: false` — 关闭每轮前自动 git 提交
-  （自动提交只在「会话工作区 == git 仓库根」时执行，且遇到 merge/rebase/cherry-pick 等状态会跳过）
-- 也可调 `ignoreNames` / `ignorePatterns` / `trackSizeCap` / `blobSizeCap` / `maxFiles` / `maxTotalBlobBytes` / `enableGitignore`
+- `enabled: false`：关掉文件检查点
+- `gitAutoCommit: false`：关掉每轮前的自动 git commit。自动 commit 只在会话工作区就是 git 仓库根目录时才会执行，遇到 merge、rebase、cherry-pick 这类进行中的状态会跳过
+- 还可以调 `ignoreNames`、`ignorePatterns`、`trackSizeCap`、`blobSizeCap`、`maxFiles`、`maxTotalBlobBytes`、`enableGitignore`
 
-客户端（浏览器 localStorage）：
+客户端这边存在浏览器的 localStorage 里：
 
-- `dsh-rewind.phrases` — 常用提示词
-- `dsh-rewind.restIntervalMs` — 休息提醒间隔（默认 45 分钟）
-- `dsh-rewind.history.<sessionId>` / `dsh-rewind.stars.<sessionId>` — 输入历史与收藏
+- `dsh-rewind.phrases`：常用提示词
+- `dsh-rewind.restIntervalMs`：休息提醒间隔，默认 45 分钟
+- `dsh-rewind.history.<sessionId>` 和 `dsh-rewind.stars.<sessionId>`：输入历史和收藏
 
-## 和同类回退插件怎么选
+## 和其它回退插件的区别
 
-DSH 插件列表里「回退 / 回滚」类插件已有多个候选（原地回退、git 快照、Change Ledger 等）。下面只按**可核对的功能形态**对照，帮助你按需挑选（不是评测，其它插件的细节以其文档为准）：
+DSH 插件列表里已经有好几个回退类插件，做法各不相同。下表只列功能形态上的差别，具体细节以各自文档为准。
 
-| 维度 | 本插件 | 常见的其它做法 |
+| | 本插件 | 其它常见做法 |
 |---|---|---|
-| 对话怎么「退」 | 从这条提问**之前分叉新会话**，原会话**移入归档**（不删、不改写原会话历史） | 原地改写/截断当前会话 |
-| 文件怎么还原 | **按轮内容寻址（CAS）检查点**：每个 `turn/end` 对工作区做一次内容寻址快照（`.gitignore` 生效）；还原时只回写该轮改过的文件、删除该轮新增的文件；**非 git 工作区同样可用** | 依赖 git stash / commit / 工作树，或整目录拷贝 |
-| 额外保险 | 可选：每个 `turn/start` 前对脏工作区**自动 git 提交**（仅当工作区 == 仓库根且不在 merge/rebase 等状态时；默认开，可关） | — |
-| 还原前可预期 | 确认条先 **dryRun 预览**「将还原 N 个文件，删除 M 个」，再确认执行 | 直接执行 |
-| 附带能力 | 输入框「**快捷 ▾**」工作台：常用提示词、输入历史 ↑↓、一键继续、收藏跳转、复制本轮 Markdown、休息提醒 | 多数只做回退单一功能 |
+| 对话 | 在这条提问之前分叉出新会话，原会话进归档，历史不动 | 原地改写或截断当前会话 |
+| 文件 | 每轮结束存一份内容寻址检查点（认 `.gitignore`），还原时只回写这一轮改过的文件、删掉这一轮新建的文件。工作区不是 git 仓库也能用 | 靠 git stash、commit 或 worktree，或者整目录拷贝 |
+| git | 可选：每轮开始前自动 commit 一次。只在会话工作区就是仓库根目录、且不在 merge 或 rebase 中时执行；默认开，可以关 | 多数没有 |
+| 还原之前 | 确认条先告诉你「将还原 N 个文件，删除 M 个」 | 多数直接执行 |
+| 其它 | 输入框旁的「快捷 ▾」菜单 | 多数只做回退 |
 
-适合：想保留可追溯的历史线（原会话不被改写）、工作区不是 git 仓库或不想被自动提交打扰、顺带想要输入框效率工具的场景。
-如果你要的是「原地改写当前会话、不新开分支」，请选那类插件。
+如果你要的是原地改写当前会话、不想新开一个，那选别的插件更合适。
 
 ## 已知限制
 
-- **还原是破坏性的**：检查点之后手工新建、且未被忽略规则排除的文件会被删除；没有「撤销上一次还原」。确认条会先 dryRun 预览受影响文件数，但预览与执行之间若工作区又变，仍以执行时为准。
-  重要工作区建议先提交/备份，或临时把 `enabled` 设为 `false`。
-- 大于 `blobSizeCap`（默认 1MB）的文件只记录指纹不存内容，还原时会跳过并在结果里计入 `skipped`。
-- 当会话工作区是 `$DSH_HOME` 的祖先（例如整个 home 目录）时**不跟踪**，避免把 `~/.dsh`（含凭据）纳入快照。
-- 操作行并进官方**助手消息操作行**（`conversation.chat.assistant-actions` 槽，与 👍👎/用量/时间同一行，`order:999` 排在最后），**本轮结束后**出现；进行中的轮次没有。
-- 输入历史/收藏存在浏览器本地并按会话保存；回退/分叉后轮次号会重排，旧收藏可能指向别的轮。
-- 冷会话（宿主重启后）还原依赖 session 持久化日志，需插件在会话存活期间已建立检查点。
-- 快照存放在 `~/.dsh/storages/dsh-rewind/`（内容寻址 blobs，按 `maxTotalBlobBytes` 限额淘汰）。如果会话工作区包含含凭据的目录（例如把"默认工作区"设在 home 下），这些文件也会被纳入快照——请用 `ignoreNames`/`ignorePatterns` 排除，或不要把敏感目录当作会话工作区。
-- 操作行/确认条是 `position: fixed` 悬浮层，跟随锚点定位；宿主页面若引入 transform/滤镜祖先，位置可能偏移（当前版本宿主未出现）。
-- 只作用于 **web / desktop** profile：插件 inject 了 `webServer` 与 `connection`（还原走 HTTP 接口），
-  `headless` profile 没有这两个服务，插件不会 apply —— `dsh --profile headless` 下没有检查点属预期行为。
+- 还原会删文件。检查点之后手工新建、又没被忽略规则排除的文件会被删掉，而且没有「撤销上一次还原」。确认条会先预览受影响的文件数，但预览和执行之间工作区又变了的话，以执行时为准。重要工作区先提交或备份，或者临时把 `enabled` 设成 `false`。
+- 大于 `blobSizeCap`（默认 1MB）的文件只记指纹不存内容，还原时会跳过，结果里计入 `skipped`。
+- 会话工作区是 `$DSH_HOME` 的祖先目录（比如整个 home 目录）时不跟踪，避免把 `~/.dsh` 连同里面的凭据一起存进快照。
+- 按钮行挂在官方的助手消息操作行（`conversation.chat.assistant-actions`，`order:999` 排在最后），所以本轮结束后才出现，进行中的轮次没有。
+- 输入历史和收藏存在浏览器本地，按会话保存。回退或分叉之后轮次号会重排，旧收藏可能指向另一轮。
+- 宿主重启之后的冷会话，还原依赖 session 持久化日志，需要插件在这个会话存活期间建过检查点。
+- 快照存在 `~/.dsh/storages/dsh-rewind/`，按 `maxTotalBlobBytes` 限额淘汰。如果会话工作区里有带凭据的目录（比如把默认工作区设在 home 目录下），这些文件也会进快照。用 `ignoreNames` 或 `ignorePatterns` 排除掉，或者别把敏感目录当会话工作区。
+- 按钮行和确认条是 `position: fixed` 的悬浮层，跟着锚点定位。宿主页面如果有带 transform 或滤镜的祖先元素，位置可能会偏，目前的宿主版本没遇到。
+- 只在 web 和 desktop profile 下生效。插件 inject 了 `webServer` 和 `connection`（还原走 HTTP 接口），`headless` profile 没有这两个服务，插件不会 apply。`dsh --profile headless` 下没有检查点是正常的。
 
-## 崩溃安全（很重要）
+## 崩溃处理
 
-DSH 的槽位机制是：渲染函数里任何未捕获异常都会让宿主记录
-`slot entry crashed in '<slot>'` 并把那个槽位整块清空。本插件按「让崩溃在结构上不可能」设计：
+DSH 的槽位机制是：渲染函数里只要有未捕获的异常，宿主就记一条 `slot entry crashed in '<slot>'`，然后把那个槽位整块清空。所以这个插件按「崩了也只崩自己这一块」来写：
 
-- 每个槽位入口包一层 **React error boundary**，崩了就卸载子树、渲染 `null`
-- 所有快照计算走 `safeCompute`（异常→降级值）
-- 所有异步流程走 `runGuarded`（异常→统一结果，不抛出）
-- 所有 DOM 访问走 `safeDom`
-- 鉴权缺失时 **fail-closed**（返回 503 而不是放行）
+- 每个槽位入口包一层 React error boundary，出错就卸载子树、渲染 `null`
+- 快照计算都走 `safeCompute`，出异常就返回降级值
+- 异步流程都走 `runGuarded`，出异常就返回统一结果，不再往外抛
+- DOM 访问都走 `safeDom`
+- 鉴权拿不到时按 fail-closed 处理，返回 503，不放行
 
-最坏情况：某个槽位静默消失 + console 一条 `[dsh-rewind] slot entry crashed`，
-不会白屏，也不会连累其它插件。
+最坏的情况是某个槽位悄悄消失，控制台多一条 `[dsh-rewind] slot entry crashed`，不会白屏，也不影响其它插件。
 
 ## 目录
 
 ```
 dsh-rewind/
-  index.js          Host 半区：文件检查点、git 自动提交、restore API
-  client.js         Client 半区：槽位 UI、快捷控件、心情
-  cordis.patch.yml  Loader 插入的插件行
-  package.json      dsh.bundle.patch + dsh.client
-  install.sh        安装/卸载到 desktop profile（link: 开发态）
-  locale/*.json     插件显示名与描述（中英）
-  scripts/          验证脚本（Host 单测、真机 boot 冒烟、Client 静态守护、宿主契约守卫）
-  docs/             INSTALL 安装指南、契约审计、修复记录、测试报告、最终验收、版本兼容复核、运行时契约
-  icon.svg          包图标（矢量，DSH Desktop 插件管理器用）
-  assets/           店面素材：icon-180.png（180x180 位图图标）、screenshots/*.png（5 张真机截图）
-  screenshots.json  插件市场（dsh-market 等）读取的截图清单
-  .github/workflows/ release.yml（tag 触发：打包 tarball 并创建 GitHub Release）
+  index.js            Host 半区：文件检查点、git 自动提交、restore API
+  client.js           Client 半区：槽位 UI、按钮、快捷菜单
+  cordis.patch.yml    Loader 插入的插件行
+  package.json        dsh.bundle.patch + dsh.client
+  install.sh          安装、卸载到 desktop profile（link 是开发用）
+  locale/*.json       插件显示名和描述（中英）
+  scripts/            测试脚本：Host 单测、真机启动冒烟、Client 静态检查、宿主契约检查
+  docs/               安装指南、契约审计、修复记录、测试报告、版本兼容复核、运行时契约
+  icon.svg            包图标
+  assets/             市场用的素材：icon-180.png 和 screenshots/ 下的 5 张截图
+  screenshots.json    插件市场读取的截图清单
+  .github/workflows/  release.yml 在打 tag 时打包 tarball 并创建 GitHub Release
 ```
 
 ## License
 
-MIT — 见 [LICENSE](LICENSE)
+MIT，见 [LICENSE](LICENSE)

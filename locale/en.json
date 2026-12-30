@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "Conversation Rewind & Quick Actions",
-    "description": "Rewind to before any question by forking a new session (the original is archived, not rewritten), with optional per-turn workspace restore from content-addressed checkpoints that honour .gitignore and work without git; a Quick composer menu adds saved prompts, input history (↑↓), one-click continue, starred-turn jump, turn copy and a rest reminder."
+    "description": "Rewind to before any question by forking a new session and archiving the original; optionally restore workspace files from per-turn checkpoints (honours .gitignore, no git needed). Adds a Quick menu next to the composer: saved prompts, input history, continue, stars, copy turn, rest reminder."
   },
   "rollback": "Roll back here",
   "rollbackConfirm": "Confirm rollback? A new session will be forked before this question and the current one archived",

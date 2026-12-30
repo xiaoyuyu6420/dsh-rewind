@@ -2,129 +2,105 @@
 
 English | [中文](README.md)
 
-Adds "re-do from before this question" to the DeepSeek Harness (DSH) Web UI:
-each question gets a row of quick actions, and rewinding the conversation lets you
-choose **whether** to also restore the workspace files the agent changed after that
-question. Also ships a labelled **Quick ▾** composer menu (saved prompts, input
-history with ↑↓, one-click "continue", starred-turn jump, rest reminder) and
-"copy this turn as Markdown".
+Adds a "go back to before this question" action to the DeepSeek Harness (DSH) web UI. Every question gets a row of buttons under it, and when you rewind the conversation you can also restore the workspace files the agent changed after that point. There is a small "Quick ▾" menu next to the composer with saved prompts, input history, one-click continue, starred messages, a rest reminder, and copy-this-turn-as-Markdown.
 
-![Rollback confirm bar: floats under the action row and previews exactly how many files will be restored / deleted](assets/screenshots/rollback-confirm.png)
+![Rollback confirmation](assets/screenshots/rollback-confirm.png)
 
-**In one sentence — how it differs**: rewinding **forks a new session before that question and archives the original session** (history is never rewritten); file restore uses **per-turn content-addressed (CAS) checkpoints** that honour `.gitignore` and need no git repository; an optional auto git commit can run before each turn; and there is a **"Quick ▾" composer workbench** on top. See [How it compares to other rewind plugins](#how-it-compares-to-other-rewind-plugins).
+What is different from other rewind plugins: rewinding does not rewrite the current session. It forks a new session right before that question and moves the original one to the archive. File restore relies on a checkpoint taken at the end of every turn (content-addressed, honours `.gitignore`), so the workspace does not have to be a git repository. Details in [How it differs from other rewind plugins](#how-it-differs-from-other-rewind-plugins).
 
-Targets **DSH 0.3.x** (0.3.8 was fully verified on **0.3.0-rc.5**; on 0.2.x hosts stay on plugin 0.2.2 — history in [docs/](docs/)).
-Host-upgrade contract re-audits: [0.2.1-rc.2 → rc.5](docs/compat-rc5.md),
-[0.2.1-rc.5 → 0.2.2-rc.5](docs/compat-022.md), [0.2.2-rc.5 → 0.3.0-rc.2](docs/compat-030.md).
-The one thing to watch: rc.5 deprecates the whole synchronous session-event read family
-(`snapshotEvents`/`ownEvents`/`eventAt`) — if it is ever removed, restore degrades to the
-baseline snapshot (feature loss, no crash).
+Targets DSH 0.3.x. 0.3.8 was tested end to end on 0.3.0-rc.5. On a 0.2.x host stay on plugin 0.2.2. Contract re-audits after each host upgrade are in [docs/](docs/): [0.2.1-rc.2 → rc.5](docs/compat-rc5.md), [0.2.1-rc.5 → 0.2.2-rc.5](docs/compat-022.md), [0.2.2-rc.5 → 0.3.0-rc.2](docs/compat-030.md). The 0.3.8 changes are in [docs/RELEASE.md](docs/RELEASE.md).
 
 ## Screenshots
 
-| Rollback confirm: previews "will restore N files, delete M" first | Edit & resend: edit box floats below the action row |
+| Preview before rolling back | Edit the question and resend |
 |---|---|
 | ![](assets/screenshots/rollback-confirm.png) | ![](assets/screenshots/edit-box.png) |
-| After rollback: new session inherits history and re-fills the question | Composer "Quick ▾" menu |
+| After rollback: the new session keeps the history and the question is back in the composer | The "Quick ▾" menu next to the composer |
 | ![](assets/screenshots/after-rollback.png) | ![](assets/screenshots/quick-menu.png) |
-| Action row after two turns (↶ ✎ 🔁 📋 ⭐ appended to the official assistant action row) | |
+| The button row under each answer | |
 | ![](assets/screenshots/turn-actions.png) | |
 
 ## Features
 
-### Per-turn action row
+Since 0.3.5 the button row is part of the official assistant action row (host slot `conversation.chat.assistant-actions`, same row as 👍👎, usage and time, placed last).
 
-| Control | Effect |
+### Buttons under each answer
+
+| Button | What it does |
 |---|---|
-| ↶ Roll back here | Forks a new session **before** this question and moves the original session to the archive (history is never rewritten); the confirm bar first dry-runs a preview ("will restore N files, delete M") and has an "also restore workspace files" checkbox (on by default) |
-| ✎ Edit & resend | Last question only: opens an edit box first; then choose "roll back to before this question (fork)" or "send the edited text without rollback" |
-| 🔁 Regenerate | Fork from before this question and re-ask it verbatim (keeps files, no restore) |
-| 📋 Copy Markdown | Copy this turn's question + answer as Markdown |
-| ⭐ Star | Star/unstar a message; jump back to it from the composer |
+| ↶ Roll back here | Forks a new session from before this question and moves the original session to the archive. A confirm bar shows "will restore N files, delete M" first; "also restore workspace files" is checked by default and can be unchecked |
+| ✎ Edit & resend | Only on the last one. Opens an edit box for the question, then you choose "roll back to before this question" or "send without rolling back" |
+| 🔁 Regenerate | Forks from before this question and asks it again, without touching files |
+| 📋 Copy Markdown | Copies this turn's question and answer as Markdown |
+| ⭐ Star | Stars or unstars a message; jump back to it later from the list next to the composer |
 
-### Composer: one labelled "Quick ▾" menu
+### The "Quick ▾" menu next to the composer
 
-The left of the composer has a single text button **Quick ▾** (no more row of unlabelled icons).
-Its menu labels every item:
+- Saved prompts: phrases stored locally, click to fill the composer, editable
+- Continue: sends "continue"
+- Input history: pick from a list, or press ↑↓ in an empty composer
+- Starred turns: lists starred messages, click to jump to that turn
+- Rest reminder: nudges you after a long stretch, can be turned on or off in the menu
 
-- **Saved prompts** — locally stored phrases, click to fill the composer, editable
-- **Continue** — send "continue" in one click
-- **Input history** — pick from a list; **↑↓ still recalls directly in an empty composer**
-- **Starred turns** — list starred messages and jump to that turn
-- **Rest reminder** — nudges you to take a break (toggle in the menu)
+### Host side
 
-### Host half
-
-- Records a workspace file checkpoint on every `turn/end` (content-addressed CAS
-  snapshots; ignores `.git`, `node_modules`, etc.; honours `.gitignore`)
-- **Auto git-commits** before every `turn/start` (optional, on by default) as an extra safety net
-- Exposes a restore API that returns the workspace to a given turn/event boundary
+- On every `turn/end`, stores a checkpoint of the workspace files (content-addressed snapshot; skips `.git`, `node_modules` and the like; honours `.gitignore`)
+- Optionally runs `git commit` before every `turn/start` (on by default)
+- Exposes a restore API that returns the workspace to a given turn by event sequence
 
 ## Install
 
-> ⚠️ **Not on npm yet** (publishing credentials are pending — see [docs/RELEASE.md](docs/RELEASE.md)).
-> For now install from the **GitHub repo** or the prebuilt **`.tgz` attached to GitHub Releases**:
-> see [Releases](https://github.com/xiaoyuyu6420/dsh-rewind/releases) (`v0.3.8` onward ships `dsh-rewind-0.3.8.tgz`).
+The package is not on npm yet; see [docs/RELEASE.md](docs/RELEASE.md) for why. For now install from GitHub or from the prebuilt `.tgz` attached to a GitHub Release on the [Releases](https://github.com/xiaoyuyu6420/dsh-rewind/releases) page (`dsh-rewind-0.3.8.tgz` from v0.3.8 on).
 
-### Desktop: plugin manager (recommended)
+### Desktop: plugin manager
 
-DSH Desktop **Settings → Plugins → Add plugin**, then enter the GitHub URL
-`https://github.com/xiaoyuyu6420/dsh-rewind`, or the absolute path to the downloaded
-`dsh-rewind-0.3.8.tgz`. Fully quit and restart DeepSeek Harness afterwards.
+In DSH Desktop, open Settings → Plugins → Add plugin and enter the GitHub URL `https://github.com/xiaoyuyu6420/dsh-rewind`, or the local path of the downloaded `dsh-rewind-0.3.8.tgz`. Fully quit and restart DeepSeek Harness afterwards.
 
 ### Command line / web profile
 
 ```bash
-dsh plugin --profile web add github:xiaoyuyu6420/dsh-rewind                  # GitHub (tracks main)
-dsh plugin --profile web add /abs/path/dsh-rewind-0.3.8.tgz                   # prebuilt Release tarball
-# once npm is published: dsh plugin --profile web add @xiaoyuyu6420/dsh-rewind
+dsh plugin --profile web add github:xiaoyuyu6420/dsh-rewind                  # tracks main
+dsh plugin --profile web add /abs/path/dsh-rewind-0.3.8.tgz                   # pinned version
+# once it is on npm: dsh plugin --profile web add @xiaoyuyu6420/dsh-rewind
 ```
 
-The bundled `install.sh` wraps every channel (it finds the bundled Desktop CLI
-automatically; override with `DSH_CLI=/path/to/dsh`):
+`install.sh` in this repository wraps those channels and finds the CLI bundled with the Desktop app on its own (override with `DSH_CLI=/path/to/dsh`):
 
 ```bash
-./install.sh                  # desktop profile, install from GitHub
-./install.sh --npm            # install from npm (once published)
-./install.sh --tarball FILE    # install from a local .tgz
-./install.sh --link           # dev: link this folder; edits apply on restart
+./install.sh                  # desktop profile, from GitHub
+./install.sh --npm            # from npm (once published)
+./install.sh --tarball FILE   # from a local .tgz
+./install.sh --link           # development: link this folder, edits apply after restart
 ./install.sh --uninstall      # uninstall
 PROFILE=web ./install.sh      # other profile (desktop by default)
 ```
 
-> ⚠️ For development use `--link` (a `link:` dependency): a pnpm `file:` dependency is
-> **copied**, so you must re-run `add` after every edit. Do not change the desktop profile
-> from the command line while the app is running — it holds the profile lock
-> (`timed out waiting for the writer lock`).
-> The `headless` profile does not apply this plugin (it injects `webServer`/`connection`).
+For development use `--link` (a `link:` dependency). A pnpm `file:` dependency is copied, not linked, so you would have to re-run `add` after every edit. Do not change the desktop profile from the command line while the app is running; it holds the profile lock and the command fails with `timed out waiting for the writer lock`. The `headless` profile cannot use this plugin: it injects `webServer` and `connection`, which headless does not provide.
 
-Full install/config/troubleshooting guide: [docs/INSTALL.md](docs/INSTALL.md).
-> ℹ️ **Not the same as the unscoped `dsh-rewind` on npm** — that one is a different project by l-dot
-> (last updated 2026-08, and it injects a `conversationEvents` service that no longer exists in DSH 0.2.1,
-> so it does not work on current hosts). This project publishes as the scoped
-> `@xiaoyuyu6420/dsh-rewind` from [xiaoyuyu6420/dsh-rewind](https://github.com/xiaoyuyu6420/dsh-rewind).
+More on installing, configuring and troubleshooting in [docs/INSTALL.md](docs/INSTALL.md).
+
+The unscoped `dsh-rewind` on npm is a different project by l-dot (last updated 2026-08) and has nothing to do with this one. It injects a `conversationEvents` service that no longer exists in DSH 0.2.1, so it does not work on current hosts. This project is the scoped `@xiaoyuyu6420/dsh-rewind`, repository [xiaoyuyu6420/dsh-rewind](https://github.com/xiaoyuyu6420/dsh-rewind).
 
 Release channels and their current status: [docs/RELEASE.md](docs/RELEASE.md).
 
 ## Verification
 
-All green on DSH **0.3.0-rc.5** (macOS arm64, 0.3.8 acceptance; 0.2.x records in [docs/compat-022.md](docs/compat-022.md)):
+All tests for 0.3.8 pass on DSH 0.3.0-rc.5 (macOS arm64). The 0.2.x records are in [docs/compat-022.md](docs/compat-022.md).
 
-| Gate | Command | Result |
+| Test | Command | Result |
 |---|---|---|
-| Host unit tests | `node scripts/test-host.mjs --strict` | **20/20** (snapshots/restore/auth/git auto-commit/concurrency/blob budget) |
-| Real-host boot smoke | `node scripts/e2e-host.mjs` | **14/14** (isolated DSH_HOME, tarball install, boot 200, client bundle, API/401/405/404) |
-| Real-turn end-to-end | `node scripts/e2e-turn.mjs` | **22/22** (isolated home + local fake model endpoint → **two real conversation turns** → checkpoints on disk → HTTP restore exactly restores files; see [docs/e2e-turn.md](docs/e2e-turn.md)) |
-| Client static guard | `node scripts/check-client-static.mjs --strict` | **PASS** (`ctx.<service>` access matches `inject`; bundle loads and applies in a sandbox) |
-| Runtime contract guard | `node scripts/check-runtime-contract.mjs` | **18/18 PASS** (`DSH_ASAR` may point at any host asar) (the host/client contracts this plugin depends on — **run this first after upgrading DSH**; see [docs/runtime-contract.md](docs/runtime-contract.md)) |
-| GUI walkthrough (0.3.8) | ad-hoc CDP script (not a public gate) | two turns render the action row; ↶ previews "will restore 1 file, delete 1"; confirm restores files + archives the original session + re-fills the question in the new session; 0 console errors |
+| Host unit tests | `node scripts/test-host.mjs --strict` | 20/20 (snapshots, restore, auth, git auto-commit, concurrency, blob budget) |
+| Real-host boot smoke | `node scripts/e2e-host.mjs` | 14/14 (isolated DSH_HOME, tarball install, boot, client bundle, API 401/405/404) |
+| Two real turns | `node scripts/e2e-turn.mjs` | 22/22 (isolated home plus a local fake model endpoint; two real conversation turns, checkpoints written to disk, HTTP restore puts the files back; see [docs/e2e-turn.md](docs/e2e-turn.md)) |
+| Client static check | `node scripts/check-client-static.mjs --strict` | PASS (`ctx.<service>` access matches the `inject` declaration; the bundle loads and applies in a sandbox) |
+| Runtime contract check | `node scripts/check-runtime-contract.mjs` | 18/18 (`DSH_ASAR` may point at any host asar; run this first after upgrading DSH, see [docs/runtime-contract.md](docs/runtime-contract.md)) |
+| GUI walkthrough (0.3.8) | ad-hoc CDP script, not a formal gate | two turns show the button row; ↶ previews "will restore 1 file, delete 1"; after confirming, files are restored, the original session is archived and the question is back in the new session's composer; 0 console errors |
 
-All tests use a temporary `DSH_HOME` and never touch your real `~/.dsh`; the e2e
-script reports an explicit SKIP when `dsh`/`pnpm`/network are unavailable.
+All tests use a temporary `DSH_HOME` and never touch your real `~/.dsh`. The e2e scripts report an explicit SKIP when `dsh`, `pnpm` or the network is unavailable.
 
 ## Configuration
 
-Host: `~/.dsh/storages/dsh-rewind/config.json`
+Host configuration lives in `~/.dsh/storages/dsh-rewind/config.json`:
 
 ```json
 {
@@ -134,92 +110,72 @@ Host: `~/.dsh/storages/dsh-rewind/config.json`
 }
 ```
 
-- `enabled: false` — disable file checkpoints
-- `gitAutoCommit: false` — disable the per-turn auto git commit
-  (it only runs when the session workspace is the git work-tree root, and skips
-  while a merge/rebase/cherry-pick is in progress)
-- Also tunable: `ignoreNames` / `ignorePatterns` / `trackSizeCap` / `blobSizeCap` /
-  `maxFiles` / `maxTotalBlobBytes` / `enableGitignore`
+- `enabled: false`: turns file checkpoints off
+- `gitAutoCommit: false`: turns the pre-turn git commit off. The auto commit only runs when the session workspace is the root of the git repository, and is skipped while a merge, rebase or cherry-pick is in progress
+- Also tunable: `ignoreNames`, `ignorePatterns`, `trackSizeCap`, `blobSizeCap`, `maxFiles`, `maxTotalBlobBytes`, `enableGitignore`
 
-Client (browser localStorage):
+The client side is stored in the browser's localStorage:
 
-- `dsh-rewind.phrases` — saved prompts
-- `dsh-rewind.restIntervalMs` — rest reminder interval (default 45 min)
-- `dsh-rewind.history.<sessionId>` / `dsh-rewind.stars.<sessionId>` — history and stars
+- `dsh-rewind.phrases`: saved prompts
+- `dsh-rewind.restIntervalMs`: rest reminder interval, 45 minutes by default
+- `dsh-rewind.history.<sessionId>` and `dsh-rewind.stars.<sessionId>`: input history and stars
 
-## How it compares to other rewind plugins
+## How it differs from other rewind plugins
 
-The DSH plugin list already has several rewind/rollback candidates (in-place rewind, git snapshots,
-Change Ledger, …). The table below compares **checkable functional shapes** only, to help you pick
-(not a review; check each plugin's own docs for its details):
+There are already several rewind plugins for DSH, with different approaches. The table only lists how they differ in shape; check each plugin's own docs for the details.
 
-| Dimension | This plugin | Common alternatives |
+| | This plugin | Common alternatives |
 |---|---|---|
-| How the conversation rewinds | **Forks a new session before that question** and **moves the original session to the archive** (nothing deleted, history never rewritten) | Rewrite/truncate the current session in place |
-| How files are restored | **Per-turn content-addressed (CAS) checkpoints**: every `turn/end` snapshots the workspace (`.gitignore` honoured); restore writes back only files that turn changed and deletes files that turn added; **works without a git repo** | Rely on git stash / commits / worktree, or copy whole directories |
-| Extra safety net | Optional auto git commit before every `turn/start` (only when the workspace is the git work-tree root and no merge/rebase is in progress; on by default, can be turned off) | — |
-| Predictability | Confirm bar **dry-runs a preview** ("will restore N files, delete M") before you commit | Executes straight away |
-| Extras | "**Quick ▾**" composer workbench: saved prompts, input history ↑↓, one-click continue, starred-turn jump, copy this turn as Markdown, rest reminder | Usually only the rewind itself |
+| Conversation | Forks a new session before that question and moves the original one to the archive. History is left as it was | Rewrite or truncate the current session in place |
+| Files | A content-addressed checkpoint is stored at the end of every turn (honours `.gitignore`). Restore writes back only the files that turn changed and deletes the ones it added. Works without a git repository | git stash, commits or worktree, or copying whole directories |
+| git | Optional auto commit before each turn. Only runs when the session workspace is the repository root and no merge or rebase is in progress; on by default, can be turned off | Usually none |
+| Before restoring | The confirm bar tells you "will restore N files, delete M" first | Usually runs immediately |
+| Also | The "Quick ▾" menu next to the composer | Usually only the rewind |
 
-Good fit when: you want a traceable history line (the original session stays intact), your workspace
-is not a git repo or you don't want auto commits, or you also want composer productivity tools.
-If you want "rewrite the current session in place without a new branch", pick one of those plugins.
+If you want to rewrite the current session in place instead of opening a new one, pick one of those.
 
 ## Known limitations
 
-- **Restore is destructive**: files created by hand after the checkpoint (and not
-  ignored) are deleted, and there is no "undo the last restore". The confirm bar
-  dry-run-previews how many files are affected, but if the workspace changes between
-  preview and execution, execution wins. Commit/back up important work first, or
-  temporarily set `enabled: false`.
-- Files larger than `blobSizeCap` (1MB by default) are fingerprinted but their
-  content is not stored, so they are `skipped` on restore.
-- A session workspace that is an **ancestor of `$DSH_HOME`** (for example the whole
-  home directory) is not tracked, so `~/.dsh` (including credentials) never enters snapshots.
-- The action row is mounted into the official **assistant message action row** (`conversation.chat.assistant-actions`,
-  the same row as the shipped copy/feedback buttons), so it appears once the turn **finishes**;
-  that turn's `/skill` name decoration (presentation only).
-- History/stars live in browser localStorage per session; rewind/fork renumbers turns,
-  so old stars may point at a different turn.
-- Cold sessions restored after a host restart need checkpoints created while the
-  session was live (they are read back from the session persistence log).
-- Checkpoints live in `~/.dsh/storages/dsh-rewind/` (content-addressed blobs, evicted by `maxTotalBlobBytes`). If the session workspace contains credential directories (e.g. the "default workspace" is inside your home directory), those files enter snapshots too — exclude them with `ignoreNames`/`ignorePatterns`, or do not use a sensitive directory as a session workspace.
-- The action row / confirm bar are `position: fixed` floating layers anchored to the row; a transform/filter ancestor on the host page could offset them (does not happen on current hosts).
-- Web/desktop profiles only: the plugin injects `webServer` and `connection` (restore goes over
-  HTTP), so the `headless` profile never applies it — no checkpoints under `dsh --profile headless` is expected.
+- Restore deletes files. Files created by hand after the checkpoint and not excluded by an ignore rule are removed, and there is no "undo the last restore". The confirm bar previews the number of affected files first, but if the workspace changes between preview and execution, execution wins. Commit or back up important work first, or temporarily set `enabled` to `false`.
+- Files larger than `blobSizeCap` (1MB by default) are fingerprinted but their content is not stored, so they are skipped on restore and counted in `skipped`.
+- A session workspace that is an ancestor of `$DSH_HOME` (for example the whole home directory) is not tracked, so `~/.dsh` and the credentials in it never end up in a snapshot.
+- The button row is mounted into the official assistant action row (`conversation.chat.assistant-actions`, `order:999`, placed last), so it appears once the turn finishes. A running turn has none.
+- Input history and stars live in the browser, per session. After a rewind or fork the turn numbers shift, so an old star may point at a different turn.
+- For a cold session after a host restart, restore relies on the session persistence log, so the plugin must have created a checkpoint while the session was live.
+- Checkpoints live in `~/.dsh/storages/dsh-rewind/` and are evicted by `maxTotalBlobBytes`. If the session workspace contains credential directories (for example the default workspace is inside your home directory), those files go into snapshots too. Exclude them with `ignoreNames` or `ignorePatterns`, or do not use a sensitive directory as a session workspace.
+- The button row and confirm bar are `position: fixed` layers anchored to the row. A transform or filter on an ancestor element could offset them; this has not happened on current hosts.
+- Web and desktop profiles only. The plugin injects `webServer` and `connection` (restore goes over HTTP); the `headless` profile has neither, so the plugin never applies there. No checkpoints under `dsh --profile headless` is expected.
 
-## Crash safety
+## Crash handling
 
-DSH clears an entire slot entry when a renderer throws
-(`slot entry crashed in '<slot>'`). This plugin is built so a crash is structurally impossible:
+DSH clears an entire slot when a renderer throws: it logs `slot entry crashed in '<slot>'` and blanks that slot. So the plugin is written so that a crash only takes down its own piece:
 
-- Every slot entry is wrapped in a **React error boundary** (unmounts the subtree, renders `null`)
-- Snapshot computation goes through `safeCompute` (throw → fallback value)
-- Async flows go through `runGuarded` (throw → uniform result, never rethrown)
+- Every slot entry is wrapped in a React error boundary; on error the subtree unmounts and renders `null`
+- Snapshot computation goes through `safeCompute`; an exception returns a fallback value
+- Async flows go through `runGuarded`; an exception becomes a uniform result and is not rethrown
 - DOM access goes through `safeDom`
-- Auth failures are **fail-closed** (503, never open)
+- When admission is unavailable the handler fails closed and returns 503
 
-Worst case: one slot silently disappears plus a
-`[dsh-rewind] slot entry crashed` console line — no blanked UI, no impact on other plugins.
+Worst case: one slot silently disappears and the console gets one `[dsh-rewind] slot entry crashed` line. No blank page, no effect on other plugins.
 
 ## Layout
 
 ```
 dsh-rewind/
-  index.js          Host half: file checkpoints, git auto-commit, restore API
-  client.js         Client half: slot UI, quick actions, mood
-  cordis.patch.yml  Loader plugin row
-  package.json      dsh.bundle.patch + dsh.client
-  install.sh        Install/uninstall (npm / GitHub / tarball / link dev mode)
-  locale/*.json     Display name and description (zh/en)
-  scripts/          Verification: host unit tests, real-host boot smoke, client static guard, runtime contract guard
-  docs/             INSTALL guide, contract audits, fix records, test report, final verification, version compatibility, runtime contract
-  icon.svg          package icon (vector, used by DSH Desktop plugin manager)
-  assets/           storefront assets: icon-180.png (180x180 raster icon), screenshots/*.png (5 real-host captures)
-  screenshots.json  screenshot manifest read by marketplaces (dsh-market etc.)
-  .github/workflows/ release.yml (on tag: packs the tarball and creates the GitHub Release)
+  index.js            Host half: file checkpoints, git auto-commit, restore API
+  client.js           Client half: slot UI, buttons, Quick menu
+  cordis.patch.yml    Loader plugin row
+  package.json        dsh.bundle.patch + dsh.client
+  install.sh          Install/uninstall into the desktop profile (link for development)
+  locale/*.json       Display name and description (zh/en)
+  scripts/            Tests: host unit tests, real-host boot smoke, client static check, runtime contract check
+  docs/               Install guide, contract audits, fix records, test report, version compatibility, runtime contract
+  icon.svg            package icon
+  assets/             Marketplace assets: icon-180.png and 5 screenshots under screenshots/
+  screenshots.json    Screenshot manifest read by plugin marketplaces
+  .github/workflows/  release.yml packs the tarball and creates the GitHub Release on tag
 ```
 
 ## License
 
-MIT — see [LICENSE](LICENSE)
+MIT, see [LICENSE](LICENSE)
