@@ -148,3 +148,17 @@ npm 恢复后应补发的顺序:`0.2.0`(先,保持版本连续)→ `0.2.1` → �
   - 官方实验性 plugin-market:无公共索引,用户需自配 URL,不投稿;
   - OMDSH Hub(`omdsh-dev/dsh-hub-workshop`):需要额外 `package.json#dshWorkshop` 清单与证据 JSON,本轮未做。
 - **仓库元数据**:topics(`dsh-plugin` 等)、description、homepage 已更新;`screenshots.json` 在仓库根(5 张,顺序:rollback-confirm / turn-actions / after-rollback / edit-box / quick-menu)。
+
+## 10. 0.3.9 发版状态(2026-12-30)
+
+- **内容**:DSH 0.4.0-rc.2 适配验证(插件代码零改动)+ `engines.dsh` 放宽为
+  `>=0.3.0-rc.1 <0.4.0 || >=0.4.0-rc.1 <0.4.1-0` + e2e-turn 交叉校验兼容 0.4 的
+  `session/page → session/events` RPC 改名。完整复核记录见 [docs/compat-040.md](compat-040.md)。
+- **门禁(0.4.0-rc.2,npm CLI 隔离安装)**:契约 18/18、e2e-host 14/14、e2e-turn 22/22。
+- **门禁(0.3.0-rc.5,本机桌面,回归)**:test-host 20/20、client static PASS、契约 18/18、e2e-host 14/14、e2e-turn 22/22。
+- **npm**:仍未发布(本仓库无 `NPM_TOKEN` secret,见 §9 的根因更正)。用户选择自行存入 token;
+  存好后 `gh workflow run publish.yml --ref v0.3.9`。**发布前先定合并/改名方向**(见下),避免把包名发死。
+- **合并/命名(用户思考中,未决)**:用户考虑把本插件并入 dsh-backup 做成多功能组件并改二次元名。
+  核实:dsh-backup 已有「会话 Rewind(分叉)」v1(只复制会话日志,不回滚工作区文件),
+  本插件的文件检查点/还原 + 助手消息行按钮 + 快捷菜单正好是它的升级件,合并是自然路径。
+  候选名:「世界线」Worldline(命运石之门,分叉=跳世界线)、RE:DSH、dsh-toki。未拍板前不动 npm。

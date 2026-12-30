@@ -8,7 +8,7 @@ Adds a "go back to before this question" action to the DeepSeek Harness (DSH) we
 
 What is different from in-place rewind plugins: rewinding does not rewrite the current session. It forks a new session right before that question and moves the original one to the archive. File restore relies on a checkpoint taken at the end of every turn (content-addressed, honours `.gitignore`), so the workspace does not have to be a git repository. Details in [How it differs from other rewind plugins](#how-it-differs-from-other-rewind-plugins).
 
-Targets DSH 0.3.x. 0.3.8 was tested end to end on 0.3.0-rc.5. DSH 0.4 is not supported yet; `engines.dsh` is currently capped at `<0.4.0`. On a 0.2.x host stay on plugin 0.2.2. Contract re-audits after each host upgrade are in [docs/](docs/): [0.2.1-rc.2 → rc.5](docs/compat-rc5.md), [0.2.1-rc.5 → 0.2.2-rc.5](docs/compat-022.md), [0.2.2-rc.5 → 0.3.0-rc.2](docs/compat-030.md). The 0.3.8 changes are in [docs/RELEASE.md](docs/RELEASE.md).
+Targets DSH 0.3.x and 0.4.0-rc.x. 0.3.8 was tested end to end on 0.3.0-rc.5; 0.3.9 re-ran the contract check (18/18), host e2e (14/14) and real-turn e2e (22/22) on 0.4.0-rc.2 with zero plugin code changes. On a 0.2.x host stay on plugin 0.2.2. Contract re-audits after each host upgrade are in [docs/](docs/): [0.2.1-rc.2 → rc.5](docs/compat-rc5.md), [0.2.1-rc.5 → 0.2.2-rc.5](docs/compat-022.md), [0.2.2-rc.5 → 0.3.0-rc.2](docs/compat-030.md), [0.3.0-rc.5 → 0.4.0-rc.2](docs/compat-040.md).
 
 ## Screenshots
 

@@ -10,7 +10,7 @@
 DSH Desktop:**设置 → 插件 → 添加插件**,输入以下任一种:
 
 - GitHub 地址:`https://github.com/xiaoyuyu6420/dsh-rewind`
-- 本地 tarball 绝对路径:从 [Releases](https://github.com/xiaoyuyu6420/dsh-rewind/releases) 下载 `dsh-rewind-0.3.8.tgz` 后填其绝对路径
+- 本地 tarball 绝对路径:从 [Releases](https://github.com/xiaoyuyu6420/dsh-rewind/releases) 下载 `dsh-rewind-0.3.9.tgz` 后填其绝对路径
 - npm 包名:`@xiaoyuyu6420/dsh-rewind`(**npm 尚未发布**,见 [RELEASE.md](RELEASE.md);发布后才可用)
 
 > 桌面端的 profile 归**应用的插件管理器**所有;应用运行期间不要用命令行改它
@@ -23,7 +23,7 @@ DSH Desktop:**设置 → 插件 → 添加插件**,输入以下任一种:
 dsh plugin --profile web add github:xiaoyuyu6420/dsh-rewind
 
 # 或从 GitHub Release 的预构建 tarball(固定版本,不跟随 main)
-dsh plugin --profile web add https://github.com/xiaoyuyu6420/dsh-rewind/releases/download/v0.3.8/dsh-rewind-0.3.8.tgz
+dsh plugin --profile web add https://github.com/xiaoyuyu6420/dsh-rewind/releases/download/v0.3.9/dsh-rewind-0.3.9.tgz
 
 # npm 发布后:
 # dsh plugin --profile web add @xiaoyuyu6420/dsh-rewind
@@ -46,12 +46,12 @@ DSH_CLI=/path/to/dsh ./install.sh
 ### 方式 C:离线 / 单文件(换机、内网)
 
 ```sh
-# 直接下载 GitHub Release 的资产:dsh-rewind-0.3.8.tgz
-dsh plugin --profile web add /path/to/dsh-rewind-0.3.8.tgz
+# 直接下载 GitHub Release 的资产:dsh-rewind-0.3.9.tgz
+dsh plugin --profile web add /path/to/dsh-rewind-0.3.9.tgz
 
-# 或者自己从源码打包(npm pack 生成 xiaoyuyu6420-dsh-rewind-0.3.8.tgz)
+# 或者自己从源码打包(npm pack 生成 xiaoyuyu6420-dsh-rewind-0.3.9.tgz)
 npm pack
-dsh plugin --profile web add /path/to/xiaoyuyu6420-dsh-rewind-0.3.8.tgz
+dsh plugin --profile web add /path/to/xiaoyuyu6420-dsh-rewind-0.3.9.tgz
 ```
 
 tarball 内已含 `index.js`、`client.js`、`cordis.patch.yml`、`locale/`、`icon.svg`、`docs/INSTALL.md`、`README*.md`、`LICENSE`,
@@ -116,7 +116,7 @@ tarball 内已含 `index.js`、`client.js`、`cordis.patch.yml`、`locale/`、`i
 # 升级(GitHub 渠道;npm 发布后把 github:... 换成 @xiaoyuyu6420/dsh-rewind)
 dsh plugin --profile web add github:xiaoyuyu6420/dsh-rewind
 # 或指定版本的 Release tarball
-dsh plugin --profile web add https://github.com/xiaoyuyu6420/dsh-rewind/releases/download/v0.3.8/dsh-rewind-0.3.8.tgz
+dsh plugin --profile web add https://github.com/xiaoyuyu6420/dsh-rewind/releases/download/v0.3.9/dsh-rewind-0.3.9.tgz
 
 # 卸载
 dsh plugin --profile web remove @xiaoyuyu6420/dsh-rewind

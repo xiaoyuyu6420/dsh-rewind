@@ -269,7 +269,7 @@ async function main() {
   const cli = findDshCli();
   if (cli === undefined) return skip(`找不到可用的 dsh CLI（候选：${DSH_BIN_CANDIDATES.join(", ")}）`);
   console.log(`[e2e-host] dsh=${cli.bin} version=${cli.version}`);
-  if (!/^0\.2\./.test(cli.version)) warn("dsh 版本不是 0.2.x（本插件按 0.2.1-rc.2 编写）", cli.version);
+  if (!/^0\.(3|4)\./.test(cli.version)) warn("dsh 版本不在 0.3.x / 0.4.x（本插件的适配范围）", cli.version);
 
   const pnpm = spawnSync("pnpm", ["--version"], { encoding: "utf8", timeout: 30_000 });
   if (pnpm.status !== 0) return skip("PATH 里找不到 pnpm（pnpm pack 需要）");

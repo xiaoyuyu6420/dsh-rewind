@@ -427,7 +427,7 @@ async function main() {
   const cli = findDshCli();
   if (cli === undefined) return skip(`找不到可用的 dsh CLI（候选：${DSH_BIN_CANDIDATES.join(", ")}）`);
   console.log(`[e2e-turn] dsh=${cli.bin} version=${cli.version}`);
-  if (!/^0\.2\./.test(cli.version)) warn("dsh 版本不是 0.2.x", cli.version);
+  if (!/^0\.(3|4)\./.test(cli.version)) warn("dsh 版本不在 0.3.x / 0.4.x", cli.version);
 
   const pnpm = spawnSync("pnpm", ["--version"], { encoding: "utf8", timeout: 30_000 });
   if (pnpm.status !== 0) return skip("PATH 里找不到 pnpm（pnpm pack 需要）");
@@ -615,9 +615,17 @@ async function main() {
     // 游标取 projections.asOfSeq（session/list 的行不带顶层 seq）
     const cursor = row.projections?.asOfSeq;
     if (!Number.isInteger(cursor)) throw new Error(`session/list 行里没有 projections.asOfSeq：${JSON.stringify(Object.keys(row))}`);
-    const page = await rpc("session/page", {
+    // 0.3.x 叫 session/page；0.4 起改名 session/events（请求/返回形状相同）。两个都试。
+    const pageRequest = {
       request: { address: { kind: "session", sessionId }, throughSeq: cursor, maxMessages: 200 },
-    }, 30_000);
+    };
+    let page;
+    try {
+      page = await rpc("session/page", pageRequest, 30_000);
+    } catch (pageError) {
+      if (!/404|not found/i.test(pageError.message)) throw pageError;
+      page = await rpc("session/events", pageRequest, 30_000);
+    }
     logTurnEnds = (page.records ?? []).map((record) => record.event).filter((event) => event?.type === "turn/end");
   } catch (error) {
     logReadError = error.message;
@@ -630,7 +638,7 @@ async function main() {
       `日志 turn/end seq=${JSON.stringify(logSeqs)} 检查点 endSeq=${JSON.stringify([turn1.checkpoint.endSeq, turn2.checkpoint.endSeq])}`,
     );
   } else {
-    warn("会话日志直读失败（session/page），跳过交叉校验（不影响 A1–A4）", logReadError);
+    warn("会话日志直读失败（session/page 与 session/events），跳过交叉校验（不影响 A1–A4）", logReadError);
   }
 
   const bootLog = fs.readFileSync(bootLogPath, "utf8");
