@@ -1,0 +1,31 @@
+name: npm token check
+
+# 手动触发:只查 NPM_TOKEN 对应哪个账号、对 @xiaoyuyu6420 这个 scope 有没有写权限,
+# 不打印 token 本身,也不发布任何东西。用法:gh workflow run npm-check.yml
+on:
+  workflow_dispatch:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    env:
+      NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          registry-url: https://registry.npmjs.org
+
+      - name: Who is the token
+        run: |
+          echo "npm $(npm --version)"
+          npm whoami
+
+      - name: Can it write to the scope (dry run, nothing is published)
+        run: |
+          set +e
+          out=$(npm publish --dry-run --access public --json 2>&1)
+          printf '%s\n' "$out" | head -40
+
+      - name: Owners of the one package this token is known to publish
+        run: npm owner ls @xiaoyuyu6420/dsh-backup
