@@ -4,7 +4,7 @@
     "description": "Rewind to before any question by forking a new session (the original is archived, not rewritten), with optional per-turn workspace restore from content-addressed checkpoints that honour .gitignore and work without git; a Quick composer menu adds saved prompts, input history (↑↓), one-click continue, starred-turn jump, turn copy and a rest reminder."
   },
   "rollback": "Roll back here",
-  "rollbackConfirm": "Confirm rollback? This discards this question and everything after it",
+  "rollbackConfirm": "Confirm rollback? A new session will be forked before this question and the current one archived",
   "rollbackBusy": "Rolling back…",
   "rollbackDone": "Rolled back: restored {restored} files, deleted {deleted}",
   "rollbackNone": "No restorable file records for this session",
