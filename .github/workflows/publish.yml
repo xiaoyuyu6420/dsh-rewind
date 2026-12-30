@@ -44,8 +44,22 @@ jobs:
           version=$(node -p "require('./package.json').version")
           if npm view "$name@$version" version >/dev/null 2>&1; then
             echo "$name@$version is already published — nothing to do."
-          else
-            npm publish --access public
+            exit 0
+          fi
+          set +e
+          out=$(npm publish --access public 2>&1)
+          code=$?
+          set -e
+          printf '%s\n' "$out"
+          if [ "$code" -ne 0 ]; then
+            # NPM_TOKEN 存在但当前是按包授权的 granular token(无创建新包权限)时,
+            # npm registry 返回 404/403。这是已知凭据状态(docs/RELEASE.md §2),不是代码问题:
+            # 发 warning 并放行,不把 tag 变成红色构建;其它错误照常失败。
+            if printf '%s' "$out" | grep -qE 'E404|E403|EOTP'; then
+              echo "::warning::npm publish 被 registry 拒绝(E404/E403/EOTP):当前 NPM_TOKEN 无权创建 $name(或账号需要 2FA)。已跳过 npm 发布,GitHub Release 的 tarball 是本 tag 的安装渠道。见 docs/RELEASE.md §2。"
+              exit 0
+            fi
+            exit "$code"
           fi
 
       - name: npm publish skipped (no NPM_TOKEN)

@@ -124,12 +124,19 @@ npm 恢复后应补发的顺序:`0.2.0`(先,保持版本连续)→ `0.2.1` → �
 
 ## 9. 0.3.8 发版状态(2026-12-30)
 
-- **npm 仍不可用(复测)**:`npm --userconfig /Users/xiao/.npmrc whoami` → `E401`;本仓库 `gh secret list` 为空(无 `NPM_TOKEN`),
-  所以 `publish.yml` 在 `v0.3.8` tag 上会走「npm publish skipped (no NPM_TOKEN)」的 warning 分支(非失败)。
-  凭据恢复后:在 npm 网页重新生成 automation token → 存入本仓库 secret `NPM_TOKEN` → `gh workflow run publish.yml` 或重推 tag;
-  `publish.yml` 已把 `NODE_AUTH_TOKEN` 提到 **job 级 env**(原先写在 step 级 env,`if:` 读不到,永远 skipped)。
-- **GitHub Release**:`v0.3.8` tag 触发 `release.yml`,产出并挂载 `dsh-rewind-0.3.8.tgz`
+- **npm 仍不可用(0.3.8 tag 实测)**:
+  - 仓库里其实**有** `NPM_TOKEN` secret(之前 `publish.yml` 的 step 级 env 让 `if:` 永远为假,所以从没真正用过它)。
+    0.3.8 把 `NODE_AUTH_TOKEN` 提到 job 级 env 后,`v0.3.8` 的 publish run 真的执行了 `npm publish`,
+    结果 `E404 Not Found - PUT https://registry.npmjs.org/@xiaoyuyu6420%2fdsh-rewind` —— 与 0.2.0 时测试的结论一致:
+    该 token 是**按包授权的 granular token**(能发 `@xiaoyuyu6420/dsh-backup`,没有创建新包 `@xiaoyuyu6420/dsh-rewind` 的权限)。
+    `npm whoami` 用本机 `~/.npmrc` 的旧 token 仍是 401(本机 token 与仓库 secret 不是同一个)。
+  - 因此 `publish.yml` 的发布步骤对 `E404/E403/EOTP` 只发 warning 并放行(不把 tag 变成红色构建);其它错误照常失败。
+  - 要真正发 npm:登录 npm 账号(2FA 设备丢失 → 走 npm 支持重置 2FA,或找 TOTP 备份)后,新建
+    **classic automation token**(或对 `@xiaoyuyu6420` scope 全部包有 read/write 的 granular token),存为
+    本仓库 `NPM_TOKEN` secret,再 `gh workflow run publish.yml --ref v0.3.8`(或重推 tag)即可。
+- **GitHub Release**:`v0.3.8` tag 触发 `release.yml`(门禁 → `npm pack` → `gh release create`),产出并挂载 `dsh-rewind-0.3.8.tgz`
   (`https://github.com/xiaoyuyu6420/dsh-rewind/releases/download/v0.3.8/dsh-rewind-0.3.8.tgz`)。
+  首次 tag 时 `npm pack --pack-destination dist` 因 `dist/` 不存在失败 → 已加 `mkdir -p dist` 并重推 tag。
 - **插件市场**:
   - awesome-dsh-plugin(数据文件 PR)→ 合并后自动进入 dshmarket / dshmarket.com / awesome-dsh-plugin.com / DSH Get 的部分视图;
   - DSH Get(dshget.com)→ 通过 `bobby-sheng/dshget-data` issue 提交;

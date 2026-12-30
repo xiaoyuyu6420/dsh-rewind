@@ -48,6 +48,7 @@ jobs:
             echo "::error::tag $tag does not match package.json version $version"
             exit 1
           fi
+          mkdir -p dist
           npm pack --pack-destination dist
           cp "dist/xiaoyuyu6420-dsh-rewind-$version.tgz" "dist/dsh-rewind-$version.tgz"
           ls -l dist
