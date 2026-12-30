@@ -6,9 +6,9 @@ Adds a "go back to before this question" action to the DeepSeek Harness (DSH) we
 
 ![Rollback confirmation](assets/screenshots/rollback-confirm.png)
 
-What is different from other rewind plugins: rewinding does not rewrite the current session. It forks a new session right before that question and moves the original one to the archive. File restore relies on a checkpoint taken at the end of every turn (content-addressed, honours `.gitignore`), so the workspace does not have to be a git repository. Details in [How it differs from other rewind plugins](#how-it-differs-from-other-rewind-plugins).
+What is different from in-place rewind plugins: rewinding does not rewrite the current session. It forks a new session right before that question and moves the original one to the archive. File restore relies on a checkpoint taken at the end of every turn (content-addressed, honours `.gitignore`), so the workspace does not have to be a git repository. Details in [How it differs from other rewind plugins](#how-it-differs-from-other-rewind-plugins).
 
-Targets DSH 0.3.x. 0.3.8 was tested end to end on 0.3.0-rc.5. On a 0.2.x host stay on plugin 0.2.2. Contract re-audits after each host upgrade are in [docs/](docs/): [0.2.1-rc.2 → rc.5](docs/compat-rc5.md), [0.2.1-rc.5 → 0.2.2-rc.5](docs/compat-022.md), [0.2.2-rc.5 → 0.3.0-rc.2](docs/compat-030.md). The 0.3.8 changes are in [docs/RELEASE.md](docs/RELEASE.md).
+Targets DSH 0.3.x. 0.3.8 was tested end to end on 0.3.0-rc.5. DSH 0.4 is not supported yet; `engines.dsh` is currently capped at `<0.4.0`. On a 0.2.x host stay on plugin 0.2.2. Contract re-audits after each host upgrade are in [docs/](docs/): [0.2.1-rc.2 → rc.5](docs/compat-rc5.md), [0.2.1-rc.5 → 0.2.2-rc.5](docs/compat-022.md), [0.2.2-rc.5 → 0.3.0-rc.2](docs/compat-030.md). The 0.3.8 changes are in [docs/RELEASE.md](docs/RELEASE.md).
 
 ## Screenshots
 
@@ -122,17 +122,17 @@ The client side is stored in the browser's localStorage:
 
 ## How it differs from other rewind plugins
 
-There are already several rewind plugins for DSH, with different approaches. The table only lists how they differ in shape; check each plugin's own docs for the details.
+There are more than a dozen rewind plugins for DSH. The left column is this plugin; the right column is the in-place approach, which most of them use.
 
-| | This plugin | Common alternatives |
+| | This plugin | In-place rewind |
 |---|---|---|
 | Conversation | Forks a new session before that question and moves the original one to the archive. History is left as it was | Rewrite or truncate the current session in place |
 | Files | A content-addressed checkpoint is stored at the end of every turn (honours `.gitignore`). Restore writes back only the files that turn changed and deletes the ones it added. Works without a git repository | git stash, commits or worktree, or copying whole directories |
-| git | Optional auto commit before each turn. Only runs when the session workspace is the repository root and no merge or rebase is in progress; on by default, can be turned off | Usually none |
 | Before restoring | The confirm bar tells you "will restore N files, delete M" first | Usually runs immediately |
-| Also | The "Quick ▾" menu next to the composer | Usually only the rewind |
+| git | Optional: one automatic commit before each turn. Only when the session's working directory is the repository root and no merge or rebase is in progress; on by default, can be turned off | Most do not |
+| Other | The "Quick ▾" menu next to the composer | Most only do rewind |
 
-If you want to rewrite the current session in place instead of opening a new one, pick one of those.
+Forking plus file restore is not unique to this plugin. `PerryLink/dsh-checkpoint-rewind` and `Anionex/dsh-turn-rewind` also fork the session and restore files, with more around it (a settings page, per-file selection, diffs, a snapshot before every tool call). What differs here: checkpoints are taken per turn rather than per tool call; there is no settings page, only the confirm bar; zero dependencies; an optional git commit before each turn (`yamingmou/dsh-retrace` has auto-commits too); and the "Quick ▾" menu. If you need per-file selection or diffs, pick one of those two.
 
 ## Known limitations
 
